@@ -843,7 +843,7 @@
       </div>
 
       <!-- Right Side: Detailed Schedule Cards -->
-      <div class="schedule-list">
+      <div id="public-classes-list" class="schedule-list">
         
         <!-- MONDAY: DAVIS -->
         <div class="class-card">
@@ -1061,6 +1061,34 @@
           </form>
           <div id="admin-photos-list" style="margin-top: 1rem;"></div>
         </div>
+
+        <div class="card" style="margin-top: 1.5rem; background: #ECFDF5; border: 2px solid var(--green);">
+  <h3 style="color: var(--blue); margin-bottom: 0.75rem;">Manage Class Schedule</h3>
+
+  <div class="grid-2" style="gap: 0.5rem;">
+    <input type="text" id="cls-day" placeholder="Day (e.g., Mondays)">
+    <input type="text" id="cls-hours" placeholder="Hours (e.g., 7:00 PM – 8:30 PM)">
+    <input type="text" id="cls-city" placeholder="City (e.g., Davis or Sacramento)">
+    <input type="text" id="cls-venue" placeholder="Venue Name (e.g., COMASOCIAL)">
+  </div>
+
+  <input type="text" id="cls-address" placeholder="Street Address (e.g., 223 3rd St, Davis)">
+  <input type="text" id="cls-perks" placeholder="Perks / Notes (optional, e.g., Dance only, no drums)">
+
+  <div class="row-3">
+    <input type="text" id="cls-price-main" placeholder="Drop-in ($15 / class)">
+    <input type="text" id="cls-price-sub" placeholder="Monthly ($40 / month)">
+    <input type="text" id="cls-discount" placeholder="Discount ($10 w/ ID)">
+  </div>
+
+  <input type="number" id="cls-order" placeholder="Display Order (1 = top, 2 = second, etc.)" value="1">
+
+  <button type="button" onclick="addClassItem()" class="btn-green" style="width: 100%;">+ Add Class to Schedule</button>
+
+  <!-- Active Classes List with Delete Buttons -->
+  <div id="admin-classes-list" style="margin-top: 1rem;"></div>
+</div>
+
 
         <div class="card" style="margin-top: 1.5rem; background: #FFFBEB; border: 2px solid var(--yellow);">
   <h3 style="color: var(--blue); margin-bottom: 0.75rem;">Edit Website Section Text</h3>
@@ -1354,6 +1382,114 @@ async function saveSectionText() {
 }
 
 loadSectionTexts();
+
+    // 7. Load Public Classes & Populate Admin Class List
+async function loadPublicClasses() {
+  try {
+    const res = await fetch(SB_URL + '/rest/v1/classes?select=*&order=sort_order.asc', { headers: sbHeaders() });
+    if (!res.ok) return;
+    const data = await res.json();
+    const publicList = document.getElementById('public-classes-list');
+    const adminList = document.getElementById('admin-classes-list');
+
+    if (Array.isArray(data) && data.length > 0) {
+      if (publicList) {
+        publicList.innerHTML = data.map(cls => {
+          const mapUrl = 'https://google.com' + encodeURIComponent(cls.address + ', CA');
+          return `
+            <div class="class-card">
+              <div class="class-time">
+                <span class="day">${cls.day_name}</span>
+                <span class="hours">${cls.hours}</span>
+                <span class="city-badge">${cls.city}</span>
+              </div>
+              <div class="class-details">
+                <h3>${cls.venue_name}</h3>
+                <p class="address">
+                  <a href="${mapUrl}" target="_blank">📍 ${cls.address}</a>
+                </p>
+                ${cls.perks ? `<p class="perks">${cls.perks}</p>` : ''}
+              </div>
+              <div class="class-price">
+                <div>${cls.price_main}</div>
+                ${cls.price_sub ? `<div class="sub-price">${cls.price_sub}</div>` : ''}
+                ${cls.discount_tag ? `<div class="discount-tag">${cls.discount_tag}</div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (adminList) {
+        adminList.innerHTML = '<p style="font-size:0.8rem;font-weight:800;color:#57534E;margin-bottom:0.5rem;">CURRENT CLASSES:</p>' + data.map(cls => `
+          <div style="display:flex;justify-content:space-between;align-items:center;background:white;padding:0.5rem 0.75rem;border:1px solid #E7E5E4;border-radius:8px;margin-bottom:0.4rem;font-size:0.85rem;">
+            <span><strong>${cls.day_name}</strong> – ${cls.venue_name} (${cls.city})</span>
+            <button onclick="deleteClassItem('${cls.id}')" style="background:#FEE2E2;color:#B91C1C;border:none;padding:0.3rem 0.7rem;border-radius:6px;font-weight:800;cursor:pointer;font-size:0.75rem;">Delete</button>
+          </div>
+        `).join('');
+      }
+    }
+  } catch (err) { console.error(err); }
+}
+
+// Add New Class
+async function addClassItem() {
+  const payload = {
+    day_name: document.getElementById('cls-day').value.trim(),
+    hours: document.getElementById('cls-hours').value.trim(),
+    city: document.getElementById('cls-city').value.trim(),
+    venue_name: document.getElementById('cls-venue').value.trim(),
+    address: document.getElementById('cls-address').value.trim(),
+    perks: document.getElementById('cls-perks').value.trim() || null,
+    price_main: document.getElementById('cls-price-main').value.trim(),
+    price_sub: document.getElementById('cls-price-sub').value.trim() || null,
+    discount_tag: document.getElementById('cls-discount').value.trim() || null,
+    sort_order: Number(document.getElementById('cls-order').value) || 1
+  };
+
+  if (!payload.day_name || !payload.hours || !payload.city || !payload.venue_name || !payload.address || !payload.price_main) {
+    alert('Please fill in Day, Hours, City, Venue, Address, and Drop-in Price.');
+    return;
+  }
+
+  try {
+    const res = await fetch(SB_URL + '/rest/v1/classes', {
+      method: 'POST',
+      headers: sbHeaders(true),
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      alert('Error adding class: ' + (err.message || res.statusText));
+    } else {
+      ['cls-day', 'cls-hours', 'cls-city', 'cls-venue', 'cls-address', 'cls-perks', 'cls-price-main', 'cls-price-sub', 'cls-discount'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      loadPublicClasses();
+    }
+  } catch (err) { alert('Error: ' + err.message); }
+}
+
+// Delete Class
+async function deleteClassItem(classId) {
+  if (!confirm('Remove this class from the schedule?')) return;
+  try {
+    const res = await fetch(SB_URL + '/rest/v1/classes?id=eq.' + classId, {
+      method: 'DELETE',
+      headers: sbHeaders(true)
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      alert('Error deleting class: ' + (err.message || res.statusText));
+    } else {
+      loadPublicClasses();
+    }
+  } catch (err) { alert('Error: ' + err.message); }
+}
+
+loadPublicClasses();
+
 
 
     // 5B. Load, Add, Edit & Delete Dancer Bios (with Direct Photo Upload)
