@@ -426,18 +426,27 @@
     </div>
   </header>
   <div class="ribbon"></div>
-  <section id="events">
-    <span class="section-tag">Live Shows & Workshops</span>
-    <h2>Upcoming Events</h2>
-    <div id="public-events-grid" class="grid-2">
+
+  <section id="events" class="events-section">
+  <h2>Upcoming Events</h2>
+  <p class="subtitle">Performances, workshops, and community celebrations</p>
+
+  <div class="carousel-wrapper">
+    <button class="carousel-btn prev-btn" onclick="scrollEvents(-1)" aria-label="Previous event">&#10094;</button>
+
+  <div id="public-events-grid" class="grid-2">
       <div class="card event-card">
         <span class="date-pill">Dec 12, 2026 • 7:00 PM</span>
         <h3 style="margin: 0.75rem 0 0.25rem; font-size: 1.25rem;">Winter Samba Showcase</h3>
         <p style="color: var(--green); font-weight: 700; font-size: 0.9rem;">Community Arts Theater</p>
         <p style="color: #57534E; font-size: 0.9rem; margin-top: 0.5rem;">Free admission, open to all ages. Live percussion, Carnaval costumes, and interactive rhythms.</p>
       </div>
-    </div>
-  </section>
+
+    <button class="carousel-btn next-btn" onclick="scrollEvents(1)" aria-label="Next event">&#10095;</button>
+  </div>
+</section>
+
+
    <div class="media-bg">
     <section id="media" class="media-inner">
       <div style="display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
