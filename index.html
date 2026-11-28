@@ -674,6 +674,10 @@
       letter-spacing: 0.5px;
       white-space: nowrap;
     }
+     h2 {
+    font-size: clamp(1.2rem, 5.2vw, 1.65rem) !important;
+    white-space: nowrap;
+  }
     header h1 { font-size: 2.25rem; }
     .brand { font-size: 1.05rem; }
     .card { padding: 1.25rem; }
@@ -750,14 +754,15 @@
   </header>
   <div class="ribbon"></div>
 
+<!-- Upcoming Events -->
 <section id="events" class="events-section">
-  <h2>Upcoming Events</h2>
-  <p class="subtitle">Performances, workshops, and community celebrations</p>
+<h2 id="title-events">Upcoming Events</h2>
+<p id="sub-events" class="subtitle" style="color: #57534E;">Performances, workshops, and community celebrations</p>
+
 
   <div class="carousel-wrapper">
     <button class="carousel-btn prev-btn" onclick="scrollEvents(-1)" aria-label="Previous event">❮</button>
 
-    <!-- Removed "grid-2" and replaced with "events-carousel" -->
     <div id="public-events-grid" class="events-carousel">
       <div class="card event-card">
         <span class="date-pill">Dec 12, 2026 • 7:00 PM</span>
@@ -765,7 +770,7 @@
         <p style="color: var(--green); font-weight: 700; font-size: 0.9rem;">Community Arts Theater</p>
         <p style="color: #57534E; font-size: 0.9rem; margin-top: 0.5rem;">Free admission, open to all ages. Live percussion, Carnaval costumes, and interactive rhythms.</p>
       </div>
-    </div> <!-- This closing tag was missing! -->
+    </div> 
 
     <button class="carousel-btn next-btn" onclick="scrollEvents(1)" aria-label="Next event">❯</button>
   </div>
@@ -773,12 +778,14 @@
 
 
 
+<!-- Performances and Gallery -->
    <div class="media-bg">
     <section id="media" class="media-inner">
       <div style="display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
         <div>
           <span class="section-tag">Feel the Rhythm</span>
-          <h2 style="margin-bottom: 0;">Performances & Gallery</h2>
+          <h2 id="title-gallery">Performances and Gallery</h2>
+          <p id="sub-gallery" class="subtitle" style="color: #57534E;">Highlights from our shows and community events</p>
         </div>
         <a id="gallery-ig-link" href="#" target="_blank" class="btn-blue" style="font-size: 0.85rem; padding: 0.6rem 1.25rem; display: inline-flex; align-items: center; gap: 0.5rem;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
@@ -805,10 +812,12 @@
 
 
 
+    <!-- Our Dancers and Drummers -->
     <section id="dancers">
-    <span class="section-tag">Meet Samba Da Terra</span>
-    <h2>Our Dancers & Drummers</h2>
-    <p style="color: #57534E; margin-top: -1rem; margin-bottom: 2rem;">Meet the performers bringing Brazilian rhythm and heritage to the stage. More profiles coming soon!</p>
+      <span class="section-tag">Meet Samba Da Terra</span>
+      <h2 id="title-dancers">Our Dancers and Drummers</h2>
+      <p id="sub-dancers" class="subtitle" style="color: #57534E;">Meet the artists bringing Brazilian rhythm to life</p>
+
       <div class="carousel-wrap">
      <button type="button" class="carousel-btn prev" onclick="scrollCarousel('public-dancers-grid', -1)" aria-label="Previous dancer">&#8249;</button>
      <div id="public-dancers-grid" class="carousel-track">
@@ -819,11 +828,12 @@
 
   </section>
 
-  <!-- CLASSES -->
+    <!-- Current Class Schedule -->
   <section id="classes" class="schedule-section">
   <div class="container">
-    <h2>Current Class Schedule</h2>
-    <p class="subtitle">Join us weekly in Davis and Sacramento. All levels welcome!</p>
+    <h2 id="title-classes">Current Class Schedule</h2>
+    <p id="sub-classes" class="subtitle" style="color: #57534E;">Join us weekly in Davis and Sacramento. All levels welcome!</p>
+
 
     <div class="schedule-grid">
       <!-- Left Side: Flyer Image -->
@@ -903,8 +913,8 @@
   <section id="donate">
     <div style="text-align: center; max-width: 650px; margin: 0 auto 3rem;">
       <span class="section-tag">Fuel the Culture</span>
-      <h2>Support Samba da Terra</h2>
-      <p style="color: #57534E;">Your tax-deductible gift helps fund costumes, live music and performances, cultural education, and community outreach, keeping the vibrant traditions of Brazilian music and dance alive and accessible to all.</p>
+      <h2 id="title-donate">Support Samba da Terra</h2>
+      <p id="sub-donate" class="subtitle" style="color: #57534E;">Your tax-deductible gift helps fund costumes, live music and performances, cultural education, and community outreach, keeping the vibrant traditions of Brazilian music and dance alive and accessible to all.</p>
     </div>
     <div class="donate-grid">
       <div style="display: flex; flex-direction: column; gap: 1.5rem;">
@@ -946,8 +956,8 @@
     <section id="book">
     <div style="text-align: center; max-width: 650px; margin: 0 auto 2.5rem;">
       <span class="section-tag">Bring the Rhythm to Your Event</span>
-      <h2>Book Samba da Terra</h2>
-      <p style="color: #57534E;">Planning a festival, cultural celebration, corporate event, or private party? Request a live Brazilian dance and percussion performance or workshop.</p>
+      <h2 id="title-book">Book Samba da Terra</h2>
+      <p id="sub-book" class="subtitle" style="color: #57534E;">Planning a festival, cultural celebration, corporate event, or private party? Request a live Brazilian dance and percussion performance or workshop.</p>
     </div>
 
     <form id="booking-form" class="card" style="max-width: 650px; margin: 0 auto; border-top: 6px solid var(--blue);">
@@ -967,8 +977,8 @@
   <div class="ribbon"></div>
   <div class="newsletter-wrap">
     <section id="newsletter">
-      <h2 style="color: var(--yellow); text-align: center; margin-bottom: 0.5rem;">Join Our Mailing List</h2>
-      <p style="text-align: center; color: #D1FAE5; margin-bottom: 2rem;">Receive event updates and our seasonal print & digital newsletter.</p>
+      <h2 id="title-newsletter" style="color: var(--yellow); text-align: center; margin-bottom: 0.5rem;">Join Our Mailing List</h2>
+      <p id="sub-newsletter" class="subtitle" style="text-align: center; color: #D1FAE5; margin-bottom: 2rem;">Receive event updates and our seasonal print & digital newsletter.</p>
       <form id="subscriber-form" class="form-box">
         <input type="text" id="full_name" placeholder="Full Name *" required>
         <input type="email" id="email" placeholder="Email Address *" required>
