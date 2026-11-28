@@ -1062,6 +1062,31 @@
           <div id="admin-photos-list" style="margin-top: 1rem;"></div>
         </div>
 
+        <div class="card" style="margin-top: 1.5rem; background: #FFFBEB; border: 2px solid var(--yellow);">
+  <h3 style="color: var(--blue); margin-bottom: 0.75rem;">Edit Website Section Text</h3>
+  
+  <label style="font-size: 0.85rem; font-weight: 800; color: #57534E;">Choose Section:</label>
+  <select id="admin-section-select" onchange="populateSectionEditor()" style="width: 100%; padding: 0.75rem; margin: 0.35rem 0 0.75rem; border-radius: 8px; border: 1px solid #CCC; font-size: 1rem;">
+    <option value="events">Upcoming Events</option>
+    <option value="gallery">Performances and Gallery</option>
+    <option value="dancers">Our Dancers and Drummers</option>
+    <option value="classes">Current Class Schedule</option>
+    <option value="donate">Support Samba da Terra</option>
+    <option value="book">Book Samba da Terra</option>
+    <option value="newsletter">Join Our Mailing List</option>
+  </select>
+
+  <label style="font-size: 0.85rem; font-weight: 800; color: #57534E;">Section Header (Title):</label>
+  <input type="text" id="admin-section-title" placeholder="Section Title">
+
+  <label style="font-size: 0.85rem; font-weight: 800; color: #57534E;">Section Description / Subtitle:</label>
+  <textarea id="admin-section-subtitle" rows="3" placeholder="Section description..." style="width: 100%; padding: 0.75rem; margin-bottom: 0.75rem; border-radius: 8px; border: 1px solid #CCC; font-size: 1rem;"></textarea>
+
+  <button type="button" onclick="saveSectionText()" class="btn-green" style="width: 100%;">Save Section Text</button>
+  <p id="section-save-status" style="margin-top: 0.5rem; font-weight: 700; color: var(--green); font-size: 0.85rem;"></p>
+</div>
+
+
         
           <div class="card" style="background: #EFF6FF; margin-bottom: 1.5rem;">
           <h4 style="color: var(--blue); margin-bottom: 0.5rem;">Booking & Performance Inquiries (<span id="booking-count">0</span>)</h4>
@@ -1262,6 +1287,74 @@
     });
   }
 }
+
+    // 6. Load Custom Section Titles & Descriptions
+async function loadSectionTexts() {
+  try {
+    const res = await fetch(SB_URL + '/rest/v1/site_sections?select=*', { headers: sbHeaders() });
+    if (!res.ok) return;
+    const rows = await res.json();
+
+    rows.forEach(row => {
+      const titleEl = document.getElementById('title-' + row.section_key);
+      const subEl = document.getElementById('sub-' + row.section_key);
+      if (titleEl && row.title) titleEl.textContent = row.title;
+      if (subEl && row.subtitle !== null) subEl.textContent = row.subtitle;
+    });
+
+    populateSectionEditor(); // Pre-fill admin box with current live text
+  } catch (err) { console.error(err); }
+}
+
+// Pre-fill the admin editor inputs when dropdown changes
+function populateSectionEditor() {
+  const select = document.getElementById('admin-section-select');
+  if (!select) return;
+  const key = select.value;
+  const titleEl = document.getElementById('title-' + key);
+  const subEl = document.getElementById('sub-' + key);
+
+  document.getElementById('admin-section-title').value = titleEl ? titleEl.textContent.trim() : '';
+  document.getElementById('admin-section-subtitle').value = subEl ? subEl.textContent.trim() : '';
+  document.getElementById('section-save-status').textContent = '';
+}
+
+// Save updated section text to Supabase
+async function saveSectionText() {
+  const key = document.getElementById('admin-section-select').value;
+  const title = document.getElementById('admin-section-title').value.trim();
+  const subtitle = document.getElementById('admin-section-subtitle').value.trim();
+  const statusEl = document.getElementById('section-save-status');
+
+  if (!title) {
+    alert('Section header cannot be empty.');
+    return;
+  }
+
+  try {
+    const res = await fetch(SB_URL + '/rest/v1/site_sections?on_conflict=section_key', {
+      method: 'POST',
+      headers: {
+        ...sbHeaders(true),
+        'Prefer': 'resolution=merge-duplicates'
+      },
+      body: JSON.stringify({ section_key: key, title: title, subtitle: subtitle })
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      alert('Error saving text: ' + (err.message || res.statusText));
+    } else {
+      statusEl.textContent = 'Updated! Changes are live on the website.';
+      loadSectionTexts();
+    }
+  } catch (err) {
+    alert('Error: ' + err.message);
+  }
+}
+
+loadSectionTexts();
+
 
     // 5B. Load, Add, Edit & Delete Dancer Bios (with Direct Photo Upload)
     let loadedDancers = [];
