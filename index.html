@@ -1392,16 +1392,25 @@ loadSectionTexts();
 
   let cachedClasses = []; // Stores loaded classes so Edit button can populate form instantly
 
+let cachedClasses = []; // Fixes the ReferenceError that prevented classes from loading
+
 // 7. Load Public Classes & Populate Admin Class List
 async function loadPublicClasses() {
+  const publicList = document.getElementById('public-classes-list');
+  const adminList = document.getElementById('admin-classes-list');
+
   try {
     const res = await fetch(SB_URL + '/rest/v1/classes?select=*&order=sort_order.asc', { headers: sbHeaders() });
-    if (!res.ok) return;
+    if (!res.ok) {
+      const errText = await res.text();
+      if (adminList) {
+        adminList.innerHTML = `<p style="font-size:0.8rem;color:#B91C1C;font-weight:700;">Database error (${res.status}): ${errText}</p>`;
+      }
+      return;
+    }
+
     const data = await res.json();
     cachedClasses = Array.isArray(data) ? data : [];
-
-    const publicList = document.getElementById('public-classes-list');
-    const adminList = document.getElementById('admin-classes-list');
 
     if (cachedClasses.length > 0) {
       if (publicList) {
@@ -1442,8 +1451,15 @@ async function loadPublicClasses() {
           </div>
         `).join('');
       }
+    } else if (adminList) {
+      adminList.innerHTML = '<p style="font-size:0.8rem;color:#57534E;">No classes in database yet.</p>';
     }
-  } catch (err) { console.error(err); }
+  } catch (err) {
+    console.error(err);
+    if (adminList) {
+      adminList.innerHTML = `<p style="font-size:0.8rem;color:#B91C1C;">Error: ${err.message}</p>`;
+    }
+  }
 }
 
 // Populate Form for Editing an Existing Class
@@ -1542,7 +1558,6 @@ async function deleteClassItem(classId) {
 }
 
 loadPublicClasses();
-
 
 
 
