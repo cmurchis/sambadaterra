@@ -838,8 +838,8 @@
     <div class="schedule-grid">
       <!-- Left Side: Flyer Image -->
       <div class="flyer-container">
-        <img src="images/class-flyer.png" alt="Brazilian Dance Class Schedule Flyer" class="flyer-img">
-        <a href="images/class-flyer.png" download class="btn-outline">Download Flyer</a>
+        <img id="class-flyer-img" src="images/class-flyer.png" alt="Brazilian Dance Class Schedule Flyer" class="flyer-img">
+        <a id="class-flyer-download" href="images/class-flyer.png" download class="btn-outline">Download Flyer</a>
       </div>
 
       <!-- Right Side: Detailed Schedule Cards -->
@@ -1093,8 +1093,15 @@
 
   <!-- Active Classes List with Edit & Delete Buttons -->
   <div id="admin-classes-list" style="margin-top: 1rem;"></div>
-</div>
 
+  <!-- Choose & Upload New Class Flyer Image -->
+  <div style="background: white; padding: 1rem; border-radius: 10px; border: 1px solid #A7F3D0; margin-top: 1.25rem;">
+    <p style="font-size: 0.85rem; font-weight: 800; color: var(--blue); margin-bottom: 0.5rem;">Update Class Schedule Flyer</p>
+    <input type="file" id="class-flyer-file" accept="image/*" style="margin-bottom: 0.5rem; font-size: 0.85rem;">
+    <button type="button" onclick="uploadClassFlyer()" class="btn-blue" style="width: 100%; padding: 0.6rem;">Upload & Update Flyer</button>
+    <p id="flyer-upload-status" style="margin-top: 0.4rem; font-size: 0.8rem; font-weight: 700; color: var(--green);"></p>
+  </div>
+</div>
 
 
         <div class="card" style="margin-top: 1.5rem; background: #FFFBEB; border: 2px solid var(--yellow);">
@@ -1313,15 +1320,25 @@
       } catch (err) { alert('Error: ' + err.message); }
     }
 
-    function scrollEvents(direction) {
+  function scrollEvents(direction) {
   const track = document.getElementById('public-events-grid');
-  if (track) {
-    track.scrollBy({
-      left: direction * 330, // 310px card width + 20px gap
-      behavior: 'smooth'
-    });
+  if (!track) return;
+  const firstItem = track.firstElementChild;
+  const step = firstItem ? firstItem.offsetWidth + 20 : 330;
+
+  // Loop cleanly back to start or end just like Gallery & Dancers
+  if (direction === 1 && track.scrollLeft + track.clientWidth >= track.scrollWidth - 10) {
+    track.scrollTo({ left: 0, behavior: 'smooth' });
+  } else if (direction === -1 && track.scrollLeft <= 10) {
+    track.scrollTo({ left: track.scrollWidth, behavior: 'smooth' });
+  } else {
+    track.scrollBy({ left: direction * step, behavior: 'smooth' });
   }
 }
+
+// Start auto-scrolling Upcoming Events every 4.5 seconds (pauses on hover/touch)
+startAutoScroll('public-events-grid', 4500);
+
 
     // 6. Load Custom Section Titles & Descriptions
 async function loadSectionTexts() {
@@ -1557,6 +1574,87 @@ async function deleteClassItem(classId) {
 
 loadPublicClasses();
 
+// 8. Load Custom Class Flyer Image
+async function loadClassFlyer() {
+  try {
+    const flyerRes = await fetch(SB_URL + '/rest/v1/site_sections?section_key=eq.class_flyer&select=title', { headers: sbHeaders() });
+    if (!flyerRes.ok) return;
+    const rows = await flyerRes.json();
+    if (Array.isArray(rows) && rows.length > 0 && rows[0].title) {
+      const url = rows[0].title;
+      const img = document.getElementById('class-flyer-img');
+      const link = document.getElementById('class-flyer-link');
+      const dl = document.getElementById('class-flyer-download');
+      if (img) img.src = url;
+      if (link) link.href = url;
+      if (dl) dl.href = url;
+    }
+  } catch (err) { console.error(err); }
+}
+
+// Upload Selected Flyer File Directly from Device
+async function uploadClassFlyer() {
+  const fileInput = document.getElementById('class-flyer-file');
+  const statusEl = document.getElementById('flyer-upload-status');
+  const file = fileInput.files[0];
+
+  if (!file) {
+    alert('Please choose a flyer image file first.');
+    return;
+  }
+
+  statusEl.style.color = '#57534E';
+  statusEl.textContent = 'Uploading flyer...';
+
+  try {
+    const ext = file.name.split('.').pop();
+    const fileName = 'flyers/class-flyer-' + Date.now() + '.' + ext;
+
+    const uploadRes = await fetch(SB_URL + '/storage/v1/object/gallery/' + fileName, {
+      method: 'POST',
+      headers: {
+        'apikey': SB_KEY,
+        'Authorization': 'Bearer ' + (adminToken || SB_KEY),
+        'Content-Type': file.type
+      },
+      body: file
+    });
+
+    if (!uploadRes.ok) {
+      const errText = await uploadRes.text();
+      statusEl.style.color = '#B91C1C';
+      statusEl.textContent = 'Upload failed: ' + errText;
+      return;
+    }
+
+    const publicUrl = SB_URL + '/storage/v1/object/public/gallery/' + fileName;
+
+    const saveRes = await fetch(SB_URL + '/rest/v1/site_sections?on_conflict=section_key', {
+      method: 'POST',
+      headers: {
+        ...sbHeaders(true),
+        'Prefer': 'resolution=merge-duplicates'
+      },
+      body: JSON.stringify({ section_key: 'class_flyer', title: publicUrl, subtitle: '' })
+    });
+
+    if (!saveRes.ok) {
+      const err = await saveRes.json();
+      statusEl.style.color = '#B91C1C';
+      statusEl.textContent = 'Error saving flyer: ' + (err.message || saveRes.statusText);
+    } else {
+      statusEl.style.color = 'var(--green)';
+      statusEl.textContent = 'Flyer updated! Live on the website.';
+      fileInput.value = '';
+      loadClassFlyer();
+    }
+  } catch (err) {
+    statusEl.style.color = '#B91C1C';
+    statusEl.textContent = 'Error: ' + err.message;
+  }
+}
+
+loadClassFlyer();
 
 
     // 5B. Load, Add, Edit & Delete Dancer Bios (with Direct Photo Upload)
