@@ -390,6 +390,77 @@
   }
 }
 
+    /* event scroll */
+.carousel-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+#public-events-grid.events-carousel {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 20px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
+  padding: 10px 5px 20px 5px;
+  width: 100%;
+  scrollbar-width: none; /* Firefox */
+}
+
+#public-events-grid.events-carousel::-webkit-scrollbar {
+  display: none; /* Chrome/Safari */
+}
+
+#public-events-grid .event-card {
+  flex: 0 0 310px; /* Fixed card width so they scroll horizontally instead of shrinking */
+  scroll-snap-align: start;
+  margin-bottom: 0; /* Keeps cards aligned vertically */
+}
+
+/* Arrow Buttons */
+.carousel-btn {
+  background: var(--green, #009c3b);
+  color: white;
+  border: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  font-size: 1.2rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+  z-index: 2;
+  transition: transform 0.15s, opacity 0.2s;
+}
+
+.carousel-btn:hover {
+  transform: scale(1.08);
+}
+
+.prev-btn {
+  margin-right: 12px;
+}
+
+.next-btn {
+  margin-left: 12px;
+}
+
+/* Mobile: Hide arrows so users can swipe naturally */
+@media (max-width: 600px) {
+  .carousel-btn {
+    display: none;
+  }
+  #public-events-grid .event-card {
+    flex: 0 0 85%;
+  }
+}
 
 
   </style>
@@ -916,6 +987,17 @@
         }
       } catch (err) { alert('Error: ' + err.message); }
     }
+
+    function scrollEvents(direction) {
+  const track = document.getElementById('public-events-grid');
+  if (track) {
+    track.scrollBy({
+      left: direction * 330, // 310px card width + 20px gap
+      behavior: 'smooth'
+    });
+  }
+}
+
     // 5B. Load, Add, Edit & Delete Dancer Bios (with Direct Photo Upload)
     let loadedDancers = [];
 
