@@ -1062,8 +1062,14 @@
           <div id="admin-photos-list" style="margin-top: 1rem;"></div>
         </div>
 
-        <div class="card" style="margin-top: 1.5rem; background: #ECFDF5; border: 2px solid var(--green);">
-  <h3 style="color: var(--blue); margin-bottom: 0.75rem;">Manage Class Schedule</h3>
+<div class="card" style="margin-top: 1.5rem; background: #ECFDF5; border: 2px solid var(--green);">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+    <h3 id="cls-form-heading" style="color: var(--blue); margin: 0;">Add New Class</h3>
+    <button type="button" id="cls-cancel-btn" onclick="resetClassForm()" class="hidden" style="background: #E7E5E4; color: #1C1917; border: none; padding: 0.3rem 0.75rem; border-radius: 6px; font-weight: 800; cursor: pointer; font-size: 0.75rem;">Cancel Edit</button>
+  </div>
+
+  <!-- Hidden field stores the ID when editing an existing class -->
+  <input type="hidden" id="cls-edit-id" value="">
 
   <div class="grid-2" style="gap: 0.5rem;">
     <input type="text" id="cls-day" placeholder="Day (e.g., Mondays)">
@@ -1083,11 +1089,12 @@
 
   <input type="number" id="cls-order" placeholder="Display Order (1 = top, 2 = second, etc.)" value="1">
 
-  <button type="button" onclick="addClassItem()" class="btn-green" style="width: 100%;">+ Add Class to Schedule</button>
+  <button type="button" id="cls-submit-btn" onclick="saveClassItem()" class="btn-green" style="width: 100%;">+ Add Class to Schedule</button>
 
-  <!-- Active Classes List with Delete Buttons -->
+  <!-- Active Classes List with Edit & Delete Buttons -->
   <div id="admin-classes-list" style="margin-top: 1rem;"></div>
 </div>
+
 
 
         <div class="card" style="margin-top: 1.5rem; background: #FFFBEB; border: 2px solid var(--yellow);">
@@ -1383,18 +1390,22 @@ async function saveSectionText() {
 
 loadSectionTexts();
 
-    // 7. Load Public Classes & Populate Admin Class List
+  let cachedClasses = []; // Stores loaded classes so Edit button can populate form instantly
+
+// 7. Load Public Classes & Populate Admin Class List
 async function loadPublicClasses() {
   try {
     const res = await fetch(SB_URL + '/rest/v1/classes?select=*&order=sort_order.asc', { headers: sbHeaders() });
     if (!res.ok) return;
     const data = await res.json();
+    cachedClasses = Array.isArray(data) ? data : [];
+
     const publicList = document.getElementById('public-classes-list');
     const adminList = document.getElementById('admin-classes-list');
 
-    if (Array.isArray(data) && data.length > 0) {
+    if (cachedClasses.length > 0) {
       if (publicList) {
-        publicList.innerHTML = data.map(cls => {
+        publicList.innerHTML = cachedClasses.map(cls => {
           const mapUrl = 'https://google.com' + encodeURIComponent(cls.address + ', CA');
           return `
             <div class="class-card">
@@ -1421,10 +1432,13 @@ async function loadPublicClasses() {
       }
 
       if (adminList) {
-        adminList.innerHTML = '<p style="font-size:0.8rem;font-weight:800;color:#57534E;margin-bottom:0.5rem;">CURRENT CLASSES:</p>' + data.map(cls => `
-          <div style="display:flex;justify-content:space-between;align-items:center;background:white;padding:0.5rem 0.75rem;border:1px solid #E7E5E4;border-radius:8px;margin-bottom:0.4rem;font-size:0.85rem;">
+        adminList.innerHTML = '<p style="font-size:0.8rem;font-weight:800;color:#57534E;margin-bottom:0.5rem;">CURRENT CLASSES:</p>' + cachedClasses.map(cls => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:white;padding:0.5rem 0.75rem;border:1px solid #E7E5E4;border-radius:8px;margin-bottom:0.4rem;font-size:0.85rem;">
             <span><strong>${cls.day_name}</strong> – ${cls.venue_name} (${cls.city})</span>
-            <button onclick="deleteClassItem('${cls.id}')" style="background:#FEE2E2;color:#B91C1C;border:none;padding:0.3rem 0.7rem;border-radius:6px;font-weight:800;cursor:pointer;font-size:0.75rem;">Delete</button>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button type="button" onclick="editClassItem('${cls.id}')" style="background:#DBEAFE;color:#1E40AF;border:none;padding:0.3rem 0.7rem;border-radius:6px;font-weight:800;cursor:pointer;font-size:0.75rem;">Edit</button>
+              <button type="button" onclick="deleteClassItem('${cls.id}')" style="background:#FEE2E2;color:#B91C1C;border:none;padding:0.3rem 0.7rem;border-radius:6px;font-weight:800;cursor:pointer;font-size:0.75rem;">Delete</button>
+            </div>
           </div>
         `).join('');
       }
@@ -1432,8 +1446,43 @@ async function loadPublicClasses() {
   } catch (err) { console.error(err); }
 }
 
-// Add New Class
-async function addClassItem() {
+// Populate Form for Editing an Existing Class
+function editClassItem(classId) {
+  const cls = cachedClasses.find(c => c.id === classId);
+  if (!cls) return;
+
+  document.getElementById('cls-edit-id').value = cls.id;
+  document.getElementById('cls-day').value = cls.day_name || '';
+  document.getElementById('cls-hours').value = cls.hours || '';
+  document.getElementById('cls-city').value = cls.city || '';
+  document.getElementById('cls-venue').value = cls.venue_name || '';
+  document.getElementById('cls-address').value = cls.address || '';
+  document.getElementById('cls-perks').value = cls.perks || '';
+  document.getElementById('cls-price-main').value = cls.price_main || '';
+  document.getElementById('cls-price-sub').value = cls.price_sub || '';
+  document.getElementById('cls-discount').value = cls.discount_tag || '';
+  document.getElementById('cls-order').value = cls.sort_order || 1;
+
+  document.getElementById('cls-form-heading').textContent = 'Edit Class: ' + cls.day_name + ' (' + cls.venue_name + ')';
+  document.getElementById('cls-submit-btn').textContent = 'Save Class Changes';
+  document.getElementById('cls-cancel-btn').classList.remove('hidden');
+}
+
+// Reset Form Back to "Add New Class" Mode
+function resetClassForm() {
+  document.getElementById('cls-edit-id').value = '';
+  ['cls-day', 'cls-hours', 'cls-city', 'cls-venue', 'cls-address', 'cls-perks', 'cls-price-main', 'cls-price-sub', 'cls-discount'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('cls-order').value = 1;
+  document.getElementById('cls-form-heading').textContent = 'Add New Class';
+  document.getElementById('cls-submit-btn').textContent = '+ Add Class to Schedule';
+  document.getElementById('cls-cancel-btn').classList.add('hidden');
+}
+
+// Save (Add New OR Update Existing Class)
+async function saveClassItem() {
+  const editId = document.getElementById('cls-edit-id').value;
   const payload = {
     day_name: document.getElementById('cls-day').value.trim(),
     hours: document.getElementById('cls-hours').value.trim(),
@@ -1453,19 +1502,22 @@ async function addClassItem() {
   }
 
   try {
-    const res = await fetch(SB_URL + '/rest/v1/classes', {
-      method: 'POST',
+    const url = editId
+      ? SB_URL + '/rest/v1/classes?id=eq.' + editId
+      : SB_URL + '/rest/v1/classes';
+    const method = editId ? 'PATCH' : 'POST';
+
+    const res = await fetch(url, {
+      method: method,
       headers: sbHeaders(true),
       body: JSON.stringify(payload)
     });
 
     if (!res.ok) {
       const err = await res.json();
-      alert('Error adding class: ' + (err.message || res.statusText));
+      alert('Error saving class: ' + (err.message || res.statusText));
     } else {
-      ['cls-day', 'cls-hours', 'cls-city', 'cls-venue', 'cls-address', 'cls-perks', 'cls-price-main', 'cls-price-sub', 'cls-discount'].forEach(id => {
-        document.getElementById(id).value = '';
-      });
+      resetClassForm();
       loadPublicClasses();
     }
   } catch (err) { alert('Error: ' + err.message); }
@@ -1483,12 +1535,14 @@ async function deleteClassItem(classId) {
       const err = await res.json();
       alert('Error deleting class: ' + (err.message || res.statusText));
     } else {
+      if (document.getElementById('cls-edit-id').value === classId) resetClassForm();
       loadPublicClasses();
     }
   } catch (err) { alert('Error: ' + err.message); }
 }
 
 loadPublicClasses();
+
 
 
 
