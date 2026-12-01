@@ -2092,7 +2092,6 @@ loadClassFlyer();
   script.textContent = JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
   document.head.appendChild(script);
 })();
-</script>
 
 
     // 6. Newsletter Form
@@ -2296,6 +2295,13 @@ loadClassFlyer();
       document.body.appendChild(link);
       link.click();
     }
+
+    // Auto-attach Google Maps links to static [data-map] elements
+document.querySelectorAll('a[data-map]').forEach(link => {
+  const mapsBase = 'https://' + '://google.com';
+  link.href = mapsBase + encodeURIComponent(link.getAttribute('data-map'));
+});
+
   </script>
   <script>
 (function injectStructuredData() {
