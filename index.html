@@ -1492,59 +1492,6 @@ async function loadPublicClasses() {
 }
 
 
-    const data = await res.json();
-    cachedClasses = Array.isArray(data) ? data : [];
-
-    if (cachedClasses.length > 0) {
-      if (publicList) {
-        publicList.innerHTML = cachedClasses.map(cls => {
-        const mapUrl = 'https://google.com' + encodeURIComponent(`${cls.venue_name}, ${cls.address}, ${cls.city}, CA`);
-          return `
-            <div class="class-card">
-              <div class="class-time">
-                <span class="day">${cls.day_name}</span>
-                <span class="hours">${cls.hours}</span>
-                <span class="city-badge">${cls.city}</span>
-              </div>
-              <div class="class-details">
-                <h3>${cls.venue_name}</h3>
-                <p class="address">
-                  <a href="${mapUrl}" target="_blank">📍 ${cls.address}</a>
-                </p>
-                ${cls.perks ? `<p class="perks">${cls.perks}</p>` : ''}
-              </div>
-              <div class="class-price">
-                <div>${cls.price_main}</div>
-                ${cls.price_sub ? `<div class="sub-price">${cls.price_sub}</div>` : ''}
-                ${cls.discount_tag ? `<div class="discount-tag">${cls.discount_tag}</div>` : ''}
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      if (adminList) {
-        adminList.innerHTML = '<p style="font-size:0.8rem;font-weight:800;color:#57534E;margin-bottom:0.5rem;">CURRENT CLASSES:</p>' + cachedClasses.map(cls => `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:white;padding:0.5rem 0.75rem;border:1px solid #E7E5E4;border-radius:8px;margin-bottom:0.4rem;font-size:0.85rem;">
-            <span><strong>${cls.day_name}</strong> – ${cls.venue_name} (${cls.city})</span>
-            <div style="display:flex;gap:6px;flex-shrink:0;">
-              <button type="button" onclick="editClassItem('${cls.id}')" style="background:#DBEAFE;color:#1E40AF;border:none;padding:0.3rem 0.7rem;border-radius:6px;font-weight:800;cursor:pointer;font-size:0.75rem;">Edit</button>
-              <button type="button" onclick="deleteClassItem('${cls.id}')" style="background:#FEE2E2;color:#B91C1C;border:none;padding:0.3rem 0.7rem;border-radius:6px;font-weight:800;cursor:pointer;font-size:0.75rem;">Delete</button>
-            </div>
-          </div>
-        `).join('');
-      }
-    } else if (adminList) {
-      adminList.innerHTML = '<p style="font-size:0.8rem;color:#57534E;">No classes in database yet.</p>';
-    }
-  } catch (err) {
-    console.error(err);
-    if (adminList) {
-      adminList.innerHTML = `<p style="font-size:0.8rem;color:#B91C1C;">Error: ${err.message}</p>`;
-    }
-  }
-}
-
 // Populate Form for Editing an Existing Class
 function editClassItem(classId) {
   const cls = cachedClasses.find(c => c.id === classId);
