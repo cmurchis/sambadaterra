@@ -1146,9 +1146,8 @@
     const SB_KEY = 'sb_publishable_7I67gpUFcd-M9GnCUYA1yg_0AjmFJZt';
    const IG_REEL_ID = 'DXveATXxyxq';
 
-      // Safe Google Maps URL Builder (immune to clipboard URL stripping & duplicate cities)
+// Safe Google Maps URL Builder using native URL()
 function buildGoogleMapsUrl(venue, address, city) {
-  const mapsBase = ['https:', '', '://google.com', 'maps', 'search', '?api=1&query='].join('/');
   const cleanVenue = (venue || '').trim();
   const cleanAddr = (address || '').trim();
   const cleanCity = (city || '').trim();
@@ -1162,14 +1161,25 @@ function buildGoogleMapsUrl(venue, address, city) {
   if (!parts.join(', ').toLowerCase().includes(', ca')) {
     parts.push('CA');
   }
-  return mapsBase + encodeURIComponent(parts.join(', '));
+
+  const url = new URL(window.location.origin);
+  url.hostname = '://google.com';
+  url.pathname = '/maps/search/';
+  url.searchParams.set('api', '1');
+  url.searchParams.set('query', parts.join(', '));
+  return url.toString();
 }
 
 // Auto-attach Google Maps links to static [data-map] elements
 document.querySelectorAll('a[data-map]').forEach(link => {
-  const mapsBase = ['https:', '', '://google.com', 'maps', 'search', '?api=1&query='].join('/');
-  link.href = mapsBase + encodeURIComponent(link.getAttribute('data-map'));
+  const url = new URL(window.location.origin);
+  url.hostname = '://google.com';
+  url.pathname = '/maps/search/';
+  url.searchParams.set('api', '1');
+  url.searchParams.set('query', link.getAttribute('data-map'));
+  link.href = url.toString();
 });
+
 
 
     const CLOUDFLARE_TOKEN = '315ae7abf9c94c79a21dfcfe1b9e9ad4';
