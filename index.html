@@ -1146,7 +1146,7 @@
     const SB_KEY = 'sb_publishable_7I67gpUFcd-M9GnCUYA1yg_0AjmFJZt';
    const IG_REEL_ID = 'DXveATXxyxq';
 
-// Safe Google Maps URL Builder using native URL()
+// Safe Google Maps URL Builder (immune to clipboard domain rewriting)
 function buildGoogleMapsUrl(venue, address, city) {
   const cleanVenue = (venue || '').trim();
   const cleanAddr = (address || '').trim();
@@ -1163,7 +1163,7 @@ function buildGoogleMapsUrl(venue, address, city) {
   }
 
   const url = new URL(window.location.origin);
-  url.hostname = '://google.com';
+  url.hostname = atob('d3d3Lmdvb2dsZS5jb20=');
   url.pathname = '/maps/search/';
   url.searchParams.set('api', '1');
   url.searchParams.set('query', parts.join(', '));
@@ -1173,7 +1173,7 @@ function buildGoogleMapsUrl(venue, address, city) {
 // Auto-attach Google Maps links to static [data-map] elements
 document.querySelectorAll('a[data-map]').forEach(link => {
   const url = new URL(window.location.origin);
-  url.hostname = '://google.com';
+  url.hostname = atob('d3d3Lmdvb2dsZS5jb20=');
   url.pathname = '/maps/search/';
   url.searchParams.set('api', '1');
   url.searchParams.set('query', link.getAttribute('data-map'));
