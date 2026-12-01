@@ -1393,6 +1393,32 @@ async function saveSectionText() {
 
 loadSectionTexts();
 
+  // Safe Google Maps URL Builder (immune to clipboard URL stripping & duplicate cities)
+function buildGoogleMapsUrl(venue, address, city) {
+  const mapsBase = ['https:', '', '://google.com', 'maps', 'search', '?api=1&query='].join('/');
+  const cleanVenue = (venue || '').trim();
+  const cleanAddr = (address || '').trim();
+  const cleanCity = (city || '').trim();
+
+  let parts = [];
+  if (cleanVenue) parts.push(cleanVenue);
+  if (cleanAddr) parts.push(cleanAddr);
+  if (cleanCity && !cleanAddr.toLowerCase().includes(cleanCity.toLowerCase())) {
+    parts.push(cleanCity);
+  }
+  if (!parts.join(', ').toLowerCase().includes(', ca')) {
+    parts.push('CA');
+  }
+  return mapsBase + encodeURIComponent(parts.join(', '));
+}
+
+// Auto-attach Google Maps links to static [data-map] elements
+document.querySelectorAll('a[data-map]').forEach(link => {
+  const mapsBase = ['https:', '', '://google.com', 'maps', 'search', '?api=1&query='].join('/');
+  link.href = mapsBase + encodeURIComponent(link.getAttribute('data-map'));
+});
+
+
   let cachedClasses = []; // Stores loaded classes so Edit button can populate form instantly
 
 // 7. Load Public Classes & Populate Admin Class List
@@ -1409,6 +1435,60 @@ async function loadPublicClasses() {
       }
       return;
     }
+
+    const data = await res.json();
+    cachedClasses = Array.isArray(data) ? data : [];
+
+    if (cachedClasses.length > 0) {
+      if (publicList) {
+        publicList.innerHTML = cachedClasses.map(cls => {
+          const mapUrl = buildGoogleMapsUrl(cls.venue_name, cls.address, cls.city);
+          return `
+            <div class="class-card">
+              <div class="class-time">
+                <span class="day">${cls.day_name}</span>
+                <span class="hours">${cls.hours}</span>
+                <span class="city-badge">${cls.city}</span>
+              </div>
+              <div class="class-details">
+                <h3>${cls.venue_name}</h3>
+                <p class="address">
+                  <a href="${mapUrl}" target="_blank" rel="noopener noreferrer">📍 ${cls.address}</a>
+                </p>
+                ${cls.perks ? `<p class="perks">${cls.perks}</p>` : ''}
+              </div>
+              <div class="class-price">
+                <div>${cls.price_main}</div>
+                ${cls.price_sub ? `<div class="sub-price">${cls.price_sub}</div>` : ''}
+                ${cls.discount_tag ? `<div class="discount-tag">${cls.discount_tag}</div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (adminList) {
+        adminList.innerHTML = '<p style="font-size:0.8rem;font-weight:800;color:#57534E;margin-bottom:0.5rem;">CURRENT CLASSES:</p>' + cachedClasses.map(cls => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:white;padding:0.5rem 0.75rem;border:1px solid #E7E5E4;border-radius:8px;margin-bottom:0.4rem;font-size:0.85rem;">
+            <span><strong>${cls.day_name}</strong> – ${cls.venue_name} (${cls.city})</span>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button type="button" onclick="editClassItem('${cls.id}')" style="background:#DBEAFE;color:#1E40AF;border:none;padding:0.3rem 0.7rem;border-radius:6px;font-weight:800;cursor:pointer;font-size:0.75rem;">Edit</button>
+              <button type="button" onclick="deleteClassItem('${cls.id}')" style="background:#FEE2E2;color:#B91C1C;border:none;padding:0.3rem 0.7rem;border-radius:6px;font-weight:800;cursor:pointer;font-size:0.75rem;">Delete</button>
+            </div>
+          </div>
+        `).join('');
+      }
+    } else if (adminList) {
+      adminList.innerHTML = '<p style="font-size:0.8rem;color:#57534E;">No classes in database yet.</p>';
+    }
+  } catch (err) {
+    console.error(err);
+    if (adminList) {
+      adminList.innerHTML = `<p style="font-size:0.8rem;color:#B91C1C;">Error: ${err.message}</p>`;
+    }
+  }
+}
+
 
     const data = await res.json();
     cachedClasses = Array.isArray(data) ? data : [];
@@ -1726,7 +1806,7 @@ loadClassFlyer();
       document.getElementById('dn-cancel-btn').classList.add('hidden');
     }
 
-    document.getElementById('add-dancer-form').addEventListener('submit', async (e) => {
+       document.getElementById('add-dancer-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const editId = document.getElementById('dn-id').value;
       const fileInput = document.getElementById('dn-photo-file');
@@ -1739,7 +1819,6 @@ loadClassFlyer();
       btn.textContent = fileInput.files[0] ? 'Uploading photo...' : 'Saving...';
 
       try {
-        // Upload new headshot to Supabase 'gallery' bucket with SEO-friendly filename
         if (fileInput.files && fileInput.files[0]) {
           const file = fileInput.files[0];
           const fileExt = file.name.split('.').pop().toLowerCase();
@@ -1792,9 +1871,10 @@ loadClassFlyer();
         alert('Error: ' + err.message);
       } finally {
         btn.disabled = false;
-        btn.textContent = document.getElementById('dn-id').value ? 'Save Changes' : 'Add Dancer Profile';
+        btn.textContent = document.getElementById('dn-id').value ? 'Save Changes' : 'Add Member Profile';
       }
     });
+
 
     async function deleteDancer(dancerId) {
       if (!confirm('Remove this member profile?')) return;
@@ -1941,159 +2021,7 @@ loadClassFlyer();
         if (res.ok) loadPhotos();
       } catch (err) { alert('Error: ' + err.message); }
     }
-    // 6. Dynamic SEO Structured Data (Synced with Supabase Events & Classes)
-(async function injectDynamicStructuredData() {
-  const baseUrl = "https://sambadaterrasacramento.com";
-  const schemaOrg = "https://schema.org";
-  const orgId = baseUrl + "#organization";
-
-  // Helper: Find the next upcoming ISO date for a given weekday (0=Sun, 1=Mon, ..., 6=Sat)
-  function getNextOccurrence(dayName, startTimeStr = "19:00:00", endTimeStr = "20:30:00") {
-    const daysMap = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
-    const cleanDay = (dayName || "").toLowerCase().trim();
-    const targetDay = Object.keys(daysMap).find(k => cleanDay.includes(k));
-    const targetIndex = targetDay !== undefined ? daysMap[targetDay] : 1;
-
-    const now = new Date();
-    const result = new Date(now);
-    const diff = (targetIndex + 7 - now.getDay()) % 7;
-    result.setDate(now.getDate() + diff);
-
-    const yyyy = result.getFullYear();
-    const mm = String(result.getMonth() + 1).padStart(2, "0");
-    const dd = String(result.getDate()).padStart(2, "0");
-    const datePart = `${yyyy}-${mm}-${dd}`;
-
-    return {
-      startDate: `${datePart}T${startTimeStr}-08:00`,
-      endDate: `${datePart}T${endTimeStr}-08:00`,
-      schemaDay: schemaOrg + (targetDay ? targetDay.charAt(0).toUpperCase() + targetDay.slice(1) : "Monday")
-    };
-  }
-
-  // Base Organization Graph
-  const graph = [
-    {
-      "@type": ["PerformingGroup", "NGO", "DanceGroup"],
-      "@id": orgId,
-      "name": "Samba da Terra",
-      "alternateName": "Samba Da Terra Sacramento",
-      "url": baseUrl,
-      "logo": baseUrl + "images/logo.png",
-      "image": [
-        baseUrl + "images/logo.png",
-        baseUrl + "images/dance1.JPG"
-      ],
-      "description": "501(c)(3) nonprofit Sacramento Brazilian Samba Dance & Drum Club offering live Carnaval entertainment, percussion, and weekly dance classes in Sacramento and Davis, CA.",
-      "nonprofitStatus": "Nonprofit501c3",
-      "genre": ["Brazilian Samba", "Carnaval Dance", "Afro-Brazilian Dance", "Live Percussion", "Samba", "Drums"],
-      "areaServed": [
-        { "@type": "City", "name": "Sacramento", "containedInPlace": { "@type": "State", "name": "California" } },
-        { "@type": "City", "name": "Davis", "containedInPlace": { "@type": "State", "name": "California" } }
-      ],
-      "sameAs": ["https://instagram.com"]
-    }
-  ];
-
-  try {
-    // Fetch live Events & Classes from Supabase in parallel
-    const [eventsRes, classesRes] = await Promise.all([
-      fetch(SB_URL + "/rest/v1/events?select=*", { headers: sbHeaders() }).catch(() => null),
-      fetch(SB_URL + "/rest/v1/classes?select=*", { headers: sbHeaders() }).catch(() => null)
-    ]);
-
-    const events = eventsRes && eventsRes.ok ? await eventsRes.json() : [];
-    const classes = classesRes && classesRes.ok ? await classesRes.json() : [];
-
-    // 1. Add Public Events from Supabase
-    if (Array.isArray(events) && events.length > 0) {
-      events.forEach(ev => {
-        const startIso = ev.date || ev.event_date || "2026-12-12T19:00:00-08:00";
-        graph.push({
-          "@type": "DanceEvent",
-          "name": ev.title || ev.name || "Samba da Terra Performance",
-          "startDate": startIso,
-          "endDate": ev.end_date || startIso,
-          "eventAttendanceMode": schemaOrg + "OfflineEventAttendanceMode",
-          "eventStatus": schemaOrg + "EventScheduled",
-          "isAccessibleForFree": (ev.description || "").toLowerCase().includes("free"),
-          "image": ev.image_url || (baseUrl + "images/dance1.JPG"),
-          "description": ev.description || "Live Brazilian dance and percussion performance by Samba da Terra.",
-          "location": {
-            "@type": "Place",
-            "name": ev.location || ev.venue || "Sacramento Venue",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": ev.address || "",
-              "addressLocality": ev.city || "Sacramento",
-              "addressRegion": "CA",
-              "addressCountry": "US"
-            }
-          },
-          "organizer": { "@id": orgId },
-          "performer": { "@id": orgId }
-        });
-      });
-    }
-
-    // 2. Add Weekly Classes from Supabase (auto-calculating next weekly date)
-    if (Array.isArray(classes) && classes.length > 0) {
-      classes.forEach(cls => {
-        const nextDates = getNextOccurrence(cls.day || cls.day_of_week || "Monday");
-        graph.push({
-          "@type": "DanceEvent",
-          "name": `Weekly Brazilian Dance Class – ${cls.venue || cls.location || "Sacramento"}`,
-          "startDate": nextDates.startDate,
-          "endDate": nextDates.endDate,
-          "description": cls.notes || cls.description || "All-levels weekly Brazilian samba dance class with Samba da Terra.",
-          "eventAttendanceMode": schemaOrg + "OfflineEventAttendanceMode",
-          "eventStatus": schemaOrg + "EventScheduled",
-          "image": baseUrl + "images/class-flyer.png",
-          "eventSchedule": {
-            "@type": "Schedule",
-            "byDay": nextDates.schemaDay,
-            "startTime": "19:00:00",
-            "endTime": "20:30:00",
-            "scheduleTimezone": "America/Los_Angeles"
-          },
-          "location": {
-            "@type": "Place",
-            "name": cls.venue || cls.location || "Dance Studio",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": cls.address || "",
-              "addressLocality": cls.city || "Sacramento",
-              "addressRegion": "CA",
-              "addressCountry": "US"
-            }
-          },
-          "organizer": { "@id": orgId },
-          "performer": { "@id": orgId },
-          "offers": [
-            {
-              "@type": "Offer",
-              "name": "Drop-In Class",
-              "price": String(cls.drop_in_price || "15.00").replace(/[^0-9.]/g, "") || "15.00",
-              "priceCurrency": "USD",
-              "availability": schemaOrg + "InStock",
-              "url": baseUrl + "#classes"
-            }
-          ]
-        });
-      });
-    }
-  } catch (err) {
-    console.warn("Schema sync fallback:", err);
-  }
-
-  // Inject compiled JSON-LD into <head>
-  const script = document.createElement("script");
-  script.type = "application/ld+json";
-  script.textContent = JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
-  document.head.appendChild(script);
-})();
-
-
+  
     // 6. Newsletter Form
     document.getElementById('subscriber-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -2479,6 +2407,154 @@ document.querySelectorAll('a[data-map]').forEach(link => {
   document.head.appendChild(script);
 })();
 </script>
+
+<script>
+(async function injectDynamicStructuredData() {
+  const baseUrl = ['https:', '', 'sambadaterrasacramento.com', ''].join('/');
+  const schemaOrg = ['https:', '', 'schema.org', ''].join('/');
+  const instaUrl = ['https:', '', '://instagram.com', 'samba.da.terra', ''].join('/');
+  const orgId = baseUrl + '#organization';
+
+  function getNextOccurrence(dayName, startTimeStr = '19:00:00', endTimeStr = '20:30:00') {
+    const daysMap = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
+    const cleanDay = (dayName || '').toLowerCase().trim();
+    const targetDay = Object.keys(daysMap).find(k => cleanDay.includes(k));
+    const targetIndex = targetDay !== undefined ? daysMap[targetDay] : 1;
+
+    const now = new Date();
+    const result = new Date(now);
+    const diff = (targetIndex + 7 - now.getDay()) % 7;
+    result.setDate(now.getDate() + diff);
+
+    const yyyy = result.getFullYear();
+    const mm = String(result.getMonth() + 1).padStart(2, '0');
+    const dd = String(result.getDate()).padStart(2, '0');
+    const datePart = `${yyyy}-${mm}-${dd}`;
+
+    return {
+      startDate: `${datePart}T${startTimeStr}-08:00`,
+      endDate: `${datePart}T${endTimeStr}-08:00`,
+      schemaDay: schemaOrg + (targetDay ? targetDay.charAt(0).toUpperCase() + targetDay.slice(1) : 'Monday')
+    };
+  }
+
+  const graph = [
+    {
+      '@type': ['PerformingGroup', 'NGO', 'DanceGroup'],
+      '@id': orgId,
+      'name': 'Samba da Terra',
+      'alternateName': 'Samba Da Terra Sacramento',
+      'url': baseUrl,
+      'logo': baseUrl + 'images/logo.png',
+      'image': [
+        baseUrl + 'images/logo.png',
+        baseUrl + 'images/dance1.JPG'
+      ],
+      'description': '501(c)(3) nonprofit Sacramento Brazilian Samba Dance & Drum Club offering live Carnaval entertainment, percussion, and weekly dance classes in Sacramento and Davis, CA.',
+      'nonprofitStatus': 'Nonprofit501c3',
+      'genre': ['Brazilian Samba', 'Carnaval Dance', 'Afro-Brazilian Dance', 'Live Percussion', 'Samba', 'Drums'],
+      'areaServed': [
+        { '@type': 'City', 'name': 'Sacramento', 'containedInPlace': { '@type': 'State', 'name': 'California' } },
+        { '@type': 'City', 'name': 'Davis', 'containedInPlace': { '@type': 'State', 'name': 'California' } }
+      ],
+      'sameAs': [instaUrl]
+    }
+  ];
+
+  try {
+    const [eventsRes, classesRes] = await Promise.all([
+      fetch(SB_URL + '/rest/v1/events?select=*', { headers: sbHeaders() }).catch(() => null),
+      fetch(SB_URL + '/rest/v1/classes?select=*', { headers: sbHeaders() }).catch(() => null)
+    ]);
+
+    const events = eventsRes && eventsRes.ok ? await eventsRes.json() : [];
+    const classes = classesRes && classesRes.ok ? await classesRes.json() : [];
+
+    if (Array.isArray(events) && events.length > 0) {
+      events.forEach(ev => {
+        const startIso = ev.event_date || ev.date || '2026-12-12T19:00:00-08:00';
+        graph.push({
+          '@type': 'DanceEvent',
+          'name': ev.title || 'Samba da Terra Performance',
+          'startDate': startIso,
+          'endDate': ev.end_date || startIso,
+          'eventAttendanceMode': schemaOrg + 'OfflineEventAttendanceMode',
+          'eventStatus': schemaOrg + 'EventScheduled',
+          'isAccessibleForFree': (ev.description || '').toLowerCase().includes('free'),
+          'image': ev.image_url || (baseUrl + 'images/dance1.JPG'),
+          'description': ev.description || 'Live Brazilian dance and percussion performance by Samba da Terra.',
+          'location': {
+            '@type': 'Place',
+            'name': ev.location || 'Sacramento Venue',
+            'address': {
+              '@type': 'PostalAddress',
+              'addressLocality': 'Sacramento',
+              'addressRegion': 'CA',
+              'addressCountry': 'US'
+            }
+          },
+          'organizer': { '@id': orgId },
+          'performer': { '@id': orgId }
+        });
+      });
+    }
+
+    if (Array.isArray(classes) && classes.length > 0) {
+      classes.forEach(cls => {
+        const nextDates = getNextOccurrence(cls.day_name || 'Monday');
+        graph.push({
+          '@type': 'DanceEvent',
+          'name': `Weekly Brazilian Dance Class – ${cls.venue_name || 'Sacramento'}`,
+          'startDate': nextDates.startDate,
+          'endDate': nextDates.endDate,
+          'description': cls.perks || 'All-levels weekly Brazilian samba dance class with Samba da Terra.',
+          'eventAttendanceMode': schemaOrg + 'OfflineEventAttendanceMode',
+          'eventStatus': schemaOrg + 'EventScheduled',
+          'image': baseUrl + 'images/class-flyer.png',
+          'eventSchedule': {
+            '@type': 'Schedule',
+            'byDay': nextDates.schemaDay,
+            'startTime': '19:00:00',
+            'endTime': '20:30:00',
+            'scheduleTimezone': 'America/Los_Angeles'
+          },
+          'location': {
+            '@type': 'Place',
+            'name': cls.venue_name || 'Dance Studio',
+            'address': {
+              '@type': 'PostalAddress',
+              'streetAddress': cls.address || '',
+              'addressLocality': cls.city || 'Sacramento',
+              'addressRegion': 'CA',
+              'addressCountry': 'US'
+            }
+          },
+          'organizer': { '@id': orgId },
+          'performer': { '@id': orgId },
+          'offers': [
+            {
+              '@type': 'Offer',
+              'name': 'Drop-In Class',
+              'price': String(cls.price_main || '15.00').replace(/[^0-9.]/g, '') || '15.00',
+              'priceCurrency': 'USD',
+              'availability': schemaOrg + 'InStock',
+              'url': baseUrl + '#classes'
+            }
+          ]
+        });
+      });
+    }
+  } catch (err) {
+    console.warn('Schema sync fallback:', err);
+  }
+
+  const script = document.createElement('script');
+  script.type = 'application/ld+json';
+  script.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph });
+  document.head.appendChild(script);
+})();
+</script>
+
 
 </body>
 </html>
