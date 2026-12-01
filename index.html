@@ -1765,8 +1765,15 @@ async function uploadClassFlyer() {
 loadClassFlyer();
 
 
-    // 5B. Load, Add, Edit & Delete Dancer Bios (with Direct Photo Upload)
+      // 5B. Load, Add, Edit & Delete Dancer Bios (with Direct Photo Upload & SEO)
     let loadedDancers = [];
+
+    // Helper to build consistent SEO alt text from dancer name & role
+    function getDancerAltText(d) {
+      const cleanName = (d.name || 'Performer').trim();
+      const cleanRole = (d.role || '').trim();
+      return `${cleanName}${cleanRole ? `, ${cleanRole}` : ''} - Samba Da Terra Brazilian dance and drum group in Sacramento, CA`;
+    }
 
     async function loadDancers() {
       try {
@@ -1780,8 +1787,9 @@ loadClassFlyer();
           loadedDancers = data;
           grid.innerHTML = data.map(d => {
             const initials = d.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
-                       const avatar = d.photo_url
-              ? `<img src="${d.photo_url}" alt="${d.name}" onerror="this.style.display='none'" style="width:150px;height:150px;border-radius:50%;object-fit:cover;object-position:top;margin:0 auto 1rem;border:4px solid var(--yellow);display:block;">`
+            const seoAlt = getDancerAltText(d).replace(/"/g, '&quot;');
+            const avatar = d.photo_url
+              ? `<img src="${d.photo_url}" alt="${seoAlt}" loading="lazy" onerror="this.style.display='none'" style="width:150px;height:150px;border-radius:50%;object-fit:cover;object-position:top;margin:0 auto 1rem;border:4px solid var(--yellow);display:block;">`
               : `<div style="width:160px;height:160px;border-radius:50%;background:var(--blue);color:var(--yellow);font-weight:900;font-size:2rem;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;border:4px solid var(--yellow);">${initials}</div>`;
 
             return `
@@ -1798,7 +1806,7 @@ loadClassFlyer();
             adminList.innerHTML = '<p style="font-size:0.8rem;font-weight:800;color:#57534E;margin-bottom:0.5rem;">ACTIVE DANCERS:</p>' + data.map(d => `
               <div style="display:flex;justify-content:space-between;align-items:center;background:white;padding:0.5rem 0.75rem;border:1px solid #E7E5E4;border-radius:8px;margin-bottom:0.4rem;font-size:0.85rem;gap:0.5rem;">
                 <div style="display:flex;align-items:center;gap:0.5rem;">
-                  ${d.photo_url ? `<img src="${d.photo_url}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;">` : ''}
+                  ${d.photo_url ? `<img src="${d.photo_url}" alt="${d.name}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;">` : ''}
                   <span><strong>${d.name}</strong> — ${d.role}</span>
                 </div>
                 <div style="display:flex;gap:0.4rem;flex-shrink:0;">
@@ -1845,16 +1853,24 @@ loadClassFlyer();
       const editId = document.getElementById('dn-id').value;
       const fileInput = document.getElementById('dn-photo-file');
       const btn = document.getElementById('dn-submit-btn');
+      const dancerName = document.getElementById('dn-name').value.trim();
+      const dancerRole = document.getElementById('dn-role').value.trim();
       let finalPhotoUrl = document.getElementById('dn-photo-url').value;
 
       btn.disabled = true;
       btn.textContent = fileInput.files[0] ? 'Uploading photo...' : 'Saving...';
 
       try {
-        // Upload new headshot to Supabase 'gallery' bucket if a file was selected
+        // Upload new headshot to Supabase 'gallery' bucket with SEO-friendly filename
         if (fileInput.files && fileInput.files[0]) {
           const file = fileInput.files[0];
-          const cleanName = 'dancer-' + Date.now() + '-' + file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+          const fileExt = file.name.split('.').pop().toLowerCase();
+          const seoSlug = `${dancerName}-${dancerRole}-samba-da-terra-sacramento`
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)/g, '');
+          const cleanName = `${seoSlug}-${Date.now()}.${fileExt}`;
+
           const uploadRes = await fetch(SB_URL + '/storage/v1/object/gallery/' + cleanName, {
             method: 'POST',
             headers: {
@@ -1873,8 +1889,8 @@ loadClassFlyer();
         }
 
         const payload = {
-          name: document.getElementById('dn-name').value,
-          role: document.getElementById('dn-role').value,
+          name: dancerName,
+          role: dancerRole,
           photo_url: finalPhotoUrl,
           bio: document.getElementById('dn-bio').value.trim()
         };
@@ -1916,7 +1932,21 @@ loadClassFlyer();
       } catch (err) { alert('Error: ' + err.message); }
     }
 
-      // 5C. Load, Upload & Delete Event Photos
+     // 5C. Load, Upload & Delete Event Photos (with Automatic SEO Alt Text & Filenames)
+    function getPhotoAltText(caption, index = 0) {
+      const cleanCaption = (caption || '').trim();
+      if (cleanCaption) {
+        return `${cleanCaption} - Samba Da Terra Brazilian dance and drums performance in Sacramento, CA`;
+      }
+      // Rotate 3 descriptive fallbacks so photos without captions don't have duplicate alt tags
+      const fallbacks = [
+        'Samba Da Terra Brazilian Samba dancers and drummers performing live in Sacramento, CA',
+        'Live Brazilian Batucada drumline and cultural dance performance in Sacramento',
+        'Brazilian carnival dancers in feathered costumes performing at Sacramento event'
+      ];
+      return fallbacks[index % fallbacks.length];
+    }
+
     async function loadPhotos() {
       try {
         const res = await fetch(SB_URL + '/rest/v1/photos?select=*&order=created_at.desc', { headers: sbHeaders() });
@@ -1926,25 +1956,28 @@ loadClassFlyer();
         const adminList = document.getElementById('admin-photos-list');
 
         const defaultPhotos = `
-          <img src="images/dance1.JPG" alt="Performance 1" class="gallery-img">
-          <img src="images/dance2.JPG" alt="Performance 2" class="gallery-img">
-          <img src="images/dance3.JPG" alt="Performance 3" class="gallery-img">
+          <img src="images/dance1.JPG" alt="Samba Da Terra Brazilian Samba dancers performing live in Sacramento, CA" loading="lazy" class="gallery-img">
+          <img src="images/dance2.JPG" alt="Live Brazilian Batucada drummers and percussionists in Sacramento" loading="lazy" class="gallery-img">
+          <img src="images/dance3.JPG" alt="Brazilian carnival dancers in costume at Sacramento cultural festival" loading="lazy" class="gallery-img">
         `;
 
         if (Array.isArray(data) && data.length > 0) {
-          const uploadedHtml = data.map(p => `
-            <div style="position: relative;">
-              <img src="${p.image_url}" alt="${p.caption || 'Samba Da Terra Event'}" class="gallery-img">
-              ${p.caption ? `<div style="font-size:0.8rem;font-weight:700;color:var(--blue);margin-top:0.35rem;text-align:center;">${p.caption}</div>` : ''}
-            </div>
-          `).join('');
+          const uploadedHtml = data.map((p, index) => {
+            const seoAlt = getPhotoAltText(p.caption, index).replace(/"/g, '&quot;');
+            return `
+              <figure style="position: relative; margin: 0;">
+                <img src="${p.image_url}" alt="${seoAlt}" loading="lazy" class="gallery-img">
+                ${p.caption ? `<figcaption style="font-size:0.8rem;font-weight:700;color:var(--blue);margin-top:0.35rem;text-align:center;">${p.caption}</figcaption>` : ''}
+              </figure>
+            `;
+          }).join('');
           grid.innerHTML = uploadedHtml + defaultPhotos;
 
           if (adminList) {
             adminList.innerHTML = '<p style="font-size:0.8rem;font-weight:800;color:#57534E;margin-bottom:0.5rem;">UPLOADED PHOTOS:</p>' + data.map(p => `
               <div style="display:flex;justify-content:space-between;align-items:center;background:white;padding:0.4rem 0.75rem;border:1px solid #E7E5E4;border-radius:8px;margin-bottom:0.4rem;font-size:0.85rem;gap:0.5rem;">
                 <div style="display:flex;align-items:center;gap:0.6rem;">
-                  <img src="${p.image_url}" style="width:40px;height:40px;object-fit:cover;border-radius:6px;">
+                  <img src="${p.image_url}" alt="${p.caption || 'Event Photo'}" style="width:40px;height:40px;object-fit:cover;border-radius:6px;">
                   <span>${p.caption || 'Event Photo'}</span>
                 </div>
                 <button type="button" onclick="deletePhoto('${p.id}')" style="background:#FEE2E2;color:#B91C1C;border:none;padding:0.3rem 0.7rem;border-radius:6px;font-weight:800;cursor:pointer;font-size:0.75rem;">Delete</button>
@@ -1966,11 +1999,23 @@ loadClassFlyer();
       const file = fileInput.files[0];
       if (!file) return;
 
+      const caption = document.getElementById('photo-caption').value.trim();
+
       btn.textContent = 'Uploading photo...';
       btn.disabled = true;
 
       try {
-        const cleanName = Date.now() + '-' + file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+        // Generate SEO-friendly filename from caption or default Sacramento slug
+        const fileExt = file.name.split('.').pop().toLowerCase();
+        const rawSlug = caption
+          ? `${caption}-samba-da-terra-sacramento`
+          : 'brazilian-dance-drums-samba-da-terra-sacramento';
+        const seoSlug = rawSlug
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)/g, '');
+        const cleanName = `${seoSlug}-${Date.now()}.${fileExt}`;
+
         const uploadRes = await fetch(SB_URL + '/storage/v1/object/gallery/' + cleanName, {
           method: 'POST',
           headers: {
@@ -1991,7 +2036,7 @@ loadClassFlyer();
             headers: { ...sbHeaders(true), 'Prefer': 'return=minimal' },
             body: JSON.stringify({
               image_url: publicUrl,
-              caption: document.getElementById('photo-caption').value.trim()
+              caption: caption
             })
           });
           if (dbRes.ok) {
@@ -2018,7 +2063,6 @@ loadClassFlyer();
         if (res.ok) loadPhotos();
       } catch (err) { alert('Error: ' + err.message); }
     }
-
 
     // 6. Newsletter Form
     document.getElementById('subscriber-form').addEventListener('submit', async (e) => {
