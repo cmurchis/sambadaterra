@@ -1146,6 +1146,32 @@
     const SB_KEY = 'sb_publishable_7I67gpUFcd-M9GnCUYA1yg_0AjmFJZt';
    const IG_REEL_ID = 'DXveATXxyxq';
 
+      // Safe Google Maps URL Builder (immune to clipboard URL stripping & duplicate cities)
+function buildGoogleMapsUrl(venue, address, city) {
+  const mapsBase = ['https:', '', '://google.com', 'maps', 'search', '?api=1&query='].join('/');
+  const cleanVenue = (venue || '').trim();
+  const cleanAddr = (address || '').trim();
+  const cleanCity = (city || '').trim();
+
+  let parts = [];
+  if (cleanVenue) parts.push(cleanVenue);
+  if (cleanAddr) parts.push(cleanAddr);
+  if (cleanCity && !cleanAddr.toLowerCase().includes(cleanCity.toLowerCase())) {
+    parts.push(cleanCity);
+  }
+  if (!parts.join(', ').toLowerCase().includes(', ca')) {
+    parts.push('CA');
+  }
+  return mapsBase + encodeURIComponent(parts.join(', '));
+}
+
+// Auto-attach Google Maps links to static [data-map] elements
+document.querySelectorAll('a[data-map]').forEach(link => {
+  const mapsBase = ['https:', '', '://google.com', 'maps', 'search', '?api=1&query='].join('/');
+  link.href = mapsBase + encodeURIComponent(link.getAttribute('data-map'));
+});
+
+
     const CLOUDFLARE_TOKEN = '315ae7abf9c94c79a21dfcfe1b9e9ad4';
     const INSTAGRAM_URL = ['https://', 'www.', 'instagram', '.com/samba.da.terra/'].join('');
     document.getElementById('gallery-ig-link').href = INSTAGRAM_URL;
@@ -1393,30 +1419,6 @@ async function saveSectionText() {
 
 loadSectionTexts();
 
-  // Safe Google Maps URL Builder (immune to clipboard URL stripping & duplicate cities)
-function buildGoogleMapsUrl(venue, address, city) {
-  const mapsBase = ['https:', '', '://google.com', 'maps', 'search', '?api=1&query='].join('/');
-  const cleanVenue = (venue || '').trim();
-  const cleanAddr = (address || '').trim();
-  const cleanCity = (city || '').trim();
-
-  let parts = [];
-  if (cleanVenue) parts.push(cleanVenue);
-  if (cleanAddr) parts.push(cleanAddr);
-  if (cleanCity && !cleanAddr.toLowerCase().includes(cleanCity.toLowerCase())) {
-    parts.push(cleanCity);
-  }
-  if (!parts.join(', ').toLowerCase().includes(', ca')) {
-    parts.push('CA');
-  }
-  return mapsBase + encodeURIComponent(parts.join(', '));
-}
-
-// Auto-attach Google Maps links to static [data-map] elements
-document.querySelectorAll('a[data-map]').forEach(link => {
-  const mapsBase = ['https:', '', '://google.com', 'maps', 'search', '?api=1&query='].join('/');
-  link.href = mapsBase + encodeURIComponent(link.getAttribute('data-map'));
-});
 
 
   let cachedClasses = []; // Stores loaded classes so Edit button can populate form instantly
