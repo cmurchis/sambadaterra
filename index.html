@@ -2196,179 +2196,247 @@ document.querySelectorAll('a[data-map]').forEach(link => {
 });
 
   </script>
-  <script>
-(function injectStructuredData() {
-  const baseUrl = "https://sambadaterrasacramento.com/";
-  const schemaOrg = "https://schema.org";
-  const orgId = baseUrl + "#organization";
+ <script>
+(async function injectDynamicStructuredData() {
+  const baseUrl = ['https:', '', 'sambadaterrasacramento.com', ''].join('/');
+  const schemaOrg = ['https:', '', 'schema.org', ''].join('/');
+  const instaUrl = ['https:', '', '://instagram.com', 'samba.da.terra', ''].join('/');
+  const orgId = baseUrl + '#organization';
 
-  const structuredData = {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": ["PerformingGroup", "NGO", "DanceGroup"],
-        "@id": orgId,
-        "name": "Samba da Terra",
-        "alternateName": "Samba Da Terra Sacramento",
-        "url": baseUrl,
-        "logo": baseUrl + "images/logo.png",
-        "image": [
-          baseUrl + "images/logo.png",
-          baseUrl + "images/dance1.JPG"
-        ],
-        "description": "501(c)(3) nonprofit Sacramento Brazilian Samba Dance & Drum Club offering live Carnaval entertainment, percussion, and weekly dance classes in Sacramento and Davis, CA.",
-        "nonprofitStatus": "Nonprofit501c3",
-        "genre": ["Brazilian Samba", "Carnaval Dance", "Afro-Brazilian Dance", "Live Percussion", "Samba", "Drums"],
-        "areaServed": [
+  // Calculates the next upcoming ISO-8601 date from your Supabase 'day_name' column (e.g., "Mondays")
+  function getNextWeekdayDates(dayName, startTime = '19:00:00', endTime = '20:30:00') {
+    const daysMap = {
+      sunday: 0, monday: 1, tuesday: 2, wednesday: 3,
+      thursday: 4, friday: 5, saturday: 6
+    };
+    const clean = (dayName || '').toLowerCase().trim();
+    const matchedKey = Object.keys(daysMap).find(day => clean.includes(day)) || 'monday';
+    const targetDayIndex = daysMap[matchedKey];
+
+    const now = new Date();
+    const nextDate = new Date(now);
+    const daysUntil = (targetDayIndex + 7 - now.getDay()) % 7;
+    nextDate.setDate(now.getDate() + daysUntil);
+
+    const yyyy = nextDate.getFullYear();
+    const mm = String(nextDate.getMonth() + 1).padStart(2, '0');
+    const dd = String(nextDate.getDate()).padStart(2, '0');
+    const dateStr = `${yyyy}-${mm}-${dd}`;
+
+    return {
+      startDate: `${dateStr}T${startTime}-08:00`,
+      endDate: `${dateStr}T${endTime}-08:00`,
+      schemaDay: schemaOrg + matchedKey.charAt(0).toUpperCase() + matchedKey.slice(1)
+    };
+  }
+
+  const graph = [
+    {
+      '@type': ['PerformingGroup', 'NGO', 'DanceGroup', 'MusicGroup'],
+      '@id': orgId,
+      'name': 'Samba da Terra',
+      'alternateName': 'Samba Da Terra Sacramento',
+      'url': baseUrl,
+      'logo': baseUrl + 'images/logo.png',
+      'image': [
+        baseUrl + 'images/logo.png',
+        baseUrl + 'images/dance1.JPG'
+      ],
+      'description': '501(c)(3) nonprofit Sacramento Brazilian Samba Dance & Drum Club offering live Carnaval entertainment, Batucada percussion, samba performances, and weekly Brazilian dance classes in Sacramento, Davis, and Northern California.',
+      'nonprofitStatus': 'Nonprofit501c3',
+      'genre': [
+        'Brazilian Samba',
+        'Brazilian Carnaval',
+        'Batucada',
+        'Afro-Brazilian Dance',
+        'Live Percussion',
+        'Samba Reggae',
+        'Brazilian Drumming'
+      ],
+      'knowsAbout': [
+        'Brazilian Carnaval Entertainment',
+        'Live Brazilian Drums and Percussion',
+        'Samba Dance Performances',
+        'Cultural Festival Entertainment',
+        'Corporate Event Entertainment',
+        'Wedding Samba Dancers',
+        'Brazilian Dance Classes'
+      ],
+      'keywords': 'Brazilian Carnaval, Live Drums, Samba Performances, Batucada Drumline, Brazilian Dancers Sacramento, Samba Classes Davis, Cultural Entertainment Northern California',
+      'hasOfferCatalog': {
+        '@type': 'OfferCatalog',
+        'name': 'Performances & Classes',
+        'itemListElement': [
           {
-            "@type": "City",
-            "name": "Sacramento",
-            "containedInPlace": { "@type": "State", "name": "California" }
+            '@type': 'Offer',
+            'itemOffered': {
+              '@type': 'Service',
+              'name': 'Live Brazilian Carnaval & Samba Performances',
+              'description': 'High-energy Brazilian samba dancers in authentic Carnaval costumes with live Batucada drummers for festivals, corporate events, weddings, and private parties.'
+            }
           },
           {
-            "@type": "City",
-            "name": "Davis",
-            "containedInPlace": { "@type": "State", "name": "California" }
+            '@type': 'Offer',
+            'itemOffered': {
+              '@type': 'Service',
+              'name': 'Live Brazilian Percussion & Drumline Entertainment',
+              'description': 'Traditional Brazilian drumming and interactive rhythm workshops in Sacramento and Northern California.'
+            }
+          },
+          {
+            '@type': 'Offer',
+            'itemOffered': {
+              '@type': 'Service',
+              'name': 'Weekly Brazilian Samba Dance Classes',
+              'description': 'All-levels weekly Brazilian dance classes in Sacramento and Davis, CA.'
+            }
           }
-        ],
-        "sameAs": [
-          "https://www.instagram.com/samba.da.terra/"
         ]
       },
-      {
-        "@type": "DanceEvent",
-        "name": "Winter Samba Showcase",
-        "startDate": "2026-12-12T19:00:00-08:00",
-        "endDate": "2026-12-12T21:00:00-08:00",
-        "eventAttendanceMode": schemaOrg + "OfflineEventAttendanceMode",
-        "eventStatus": schemaOrg + "EventScheduled",
-        "isAccessibleForFree": true,
-        "image": baseUrl + "images/dance1.JPG",
-        "description": "Free admission, open to all ages. Live percussion, Carnaval costumes, and interactive rhythms.",
-        "location": {
-          "@type": "Place",
-          "name": "Community Arts Theater",
-          "address": {
-            "@type": "PostalAddress",
-            "addressLocality": "Sacramento",
-            "addressRegion": "CA",
-            "addressCountry": "US"
-          }
-        },
-        "organizer": { "@id": orgId },
-        "performer": { "@id": orgId }
-      },
-      {
-        "@type": "DanceEvent",
-        "name": "Weekly Brazilian Samba Dance Class – Davis",
-        "startDate": "2026-12-07T19:00:00-08:00",
-        "endDate": "2026-12-07T20:30:00-08:00",
-        "description": "All-levels weekly Brazilian dance class at COMASOCIAL in Davis. Full kitchen and fresh coconut drinks available.",
-        "eventAttendanceMode": schemaOrg + "OfflineEventAttendanceMode",
-        "eventStatus": schemaOrg + "EventScheduled",
-        "image": baseUrl + "images/class-flyer.png",
-        "eventSchedule": {
-          "@type": "Schedule",
-          "byDay": schemaOrg + "Monday",
-          "startTime": "19:00:00",
-          "endTime": "20:30:00",
-          "scheduleTimezone": "America/Los_Angeles"
-        },
-        "location": {
-          "@type": "Place",
-          "name": "COMASOCIAL",
-          "address": {
-            "@type": "PostalAddress",
-            "streetAddress": "223 3rd St",
-            "addressLocality": "Davis",
-            "addressRegion": "CA",
-            "postalCode": "95616",
-            "addressCountry": "US"
-          }
-        },
-        "organizer": { "@id": orgId },
-        "performer": { "@id": orgId },
-        "offers": [
-          { "@type": "Offer", "name": "Drop-In Class", "price": "15.00", "priceCurrency": "USD", "availability": schemaOrg + "InStock", "url": baseUrl + "#classes" },
-          { "@type": "Offer", "name": "UC Davis Student Drop-In", "price": "10.00", "priceCurrency": "USD", "availability": schemaOrg + "InStock", "url": baseUrl + "#classes" },
-          { "@type": "Offer", "name": "Monthly Pass", "price": "40.00", "priceCurrency": "USD", "availability": schemaOrg + "InStock", "url": baseUrl + "#classes" }
-        ]
-      },
-      {
-        "@type": "DanceEvent",
-        "name": "Weekly Brazilian Samba Dance Class – Sierra 2 Center",
-        "startDate": "2026-12-01T19:00:00-08:00",
-        "endDate": "2026-12-01T20:30:00-08:00",
-        "description": "All-levels weekly Brazilian samba dance class at Sierra 2 Center in Sacramento.",
-        "eventAttendanceMode": schemaOrg + "OfflineEventAttendanceMode",
-        "eventStatus": schemaOrg + "EventScheduled",
-        "image": baseUrl + "images/class-flyer.png",
-        "eventSchedule": {
-          "@type": "Schedule",
-          "byDay": schemaOrg + "Tuesday",
-          "startTime": "19:00:00",
-          "endTime": "20:30:00",
-          "scheduleTimezone": "America/Los_Angeles"
-        },
-        "location": {
-          "@type": "Place",
-          "name": "Sierra 2 Center",
-          "address": {
-            "@type": "PostalAddress",
-            "streetAddress": "2791 24th St",
-            "addressLocality": "Sacramento",
-            "addressRegion": "CA",
-            "postalCode": "95818",
-            "addressCountry": "US"
-          }
-        },
-        "organizer": { "@id": orgId },
-        "performer": { "@id": orgId },
-        "offers": [
-          { "@type": "Offer", "name": "Drop-In Class", "price": "15.00", "priceCurrency": "USD", "availability": schemaOrg + "InStock", "url": baseUrl + "#classes" },
-          { "@type": "Offer", "name": "Monthly Pass", "price": "40.00", "priceCurrency": "USD", "availability": schemaOrg + "InStock", "url": baseUrl + "#classes" }
-        ]
-      },
-      {
-        "@type": "DanceEvent",
-        "name": "Weekly Brazilian Dance Class – Faces",
-        "startDate": "2026-12-03T19:00:00-08:00",
-        "endDate": "2026-12-03T20:00:00-08:00",
-        "description": "Weekly Brazilian dance class (dance only, no drums) at Faces in Sacramento.",
-        "eventAttendanceMode": schemaOrg + "OfflineEventAttendanceMode",
-        "eventStatus": schemaOrg + "EventScheduled",
-        "image": baseUrl + "images/class-flyer.png",
-        "eventSchedule": {
-          "@type": "Schedule",
-          "byDay": schemaOrg + "Thursday",
-          "startTime": "19:00:00",
-          "endTime": "20:00:00",
-          "scheduleTimezone": "America/Los_Angeles"
-        },
-        "location": {
-          "@type": "Place",
-          "name": "Faces",
-          "address": {
-            "@type": "PostalAddress",
-            "streetAddress": "2000 K St",
-            "addressLocality": "Sacramento",
-            "addressRegion": "CA",
-            "postalCode": "95811",
-            "addressCountry": "US"
-          }
-        },
-        "organizer": { "@id": orgId },
-        "performer": { "@id": orgId },
-        "offers": [
-          { "@type": "Offer", "name": "Drop-In Class", "price": "10.00", "priceCurrency": "USD", "availability": schemaOrg + "InStock", "url": baseUrl + "#classes" }
-        ]
-      }
-    ]
-  };
+      'areaServed': [
+        { '@type': 'City', 'name': 'Sacramento', 'containedInPlace': { '@type': 'State', 'name': 'California' } },
+        { '@type': 'City', 'name': 'Davis', 'containedInPlace': { '@type': 'State', 'name': 'California' } },
+        { '@type': 'AdministrativeArea', 'name': 'Northern California' },
+        { '@type': 'AdministrativeArea', 'name': 'San Francisco Bay Area' }
+      ],
+      'sameAs': [instaUrl]
+    }
+  ];
 
-  const script = document.createElement("script");
-  script.type = "application/ld+json";
-  script.textContent = JSON.stringify(structuredData);
+  // Fallback classes matching your exact Supabase column names
+  const fallbackClasses = [
+    {
+      day_name: 'Mondays',
+      venue_name: 'COMASOCIAL',
+      address: '223 3rd St, Davis',
+      city: 'Davis',
+      perks: 'All-levels weekly Brazilian dance class at COMASOCIAL in Davis. Full kitchen and fresh coconut drinks available.',
+      price_main: '15.00',
+      startTime: '19:00:00',
+      endTime: '20:30:00'
+    },
+    {
+      day_name: 'Tuesdays',
+      venue_name: 'Sierra 2 Center',
+      address: '2791 24th St, Sacramento',
+      city: 'Sacramento',
+      perks: 'All-levels weekly Brazilian samba dance class at Sierra 2 Center in Sacramento.',
+      price_main: '15.00',
+      startTime: '19:00:00',
+      endTime: '20:30:00'
+    },
+    {
+      day_name: 'Thursdays',
+      venue_name: 'Faces',
+      address: '2000 K St, Sacramento',
+      city: 'Sacramento',
+      perks: 'Weekly Brazilian dance class (dance only, no drums) at Faces in Sacramento.',
+      price_main: '10.00',
+      startTime: '19:00:00',
+      endTime: '20:00:00'
+    }
+  ];
+
+  let classesToRender = fallbackClasses;
+
+  try {
+    const [eventsRes, classesRes] = await Promise.all([
+      fetch(SB_URL + '/rest/v1/events?select=*', { headers: sbHeaders() }).catch(() => null),
+      fetch(SB_URL + '/rest/v1/classes?select=*&order=sort_order.asc', { headers: sbHeaders() }).catch(() => null)
+    ]);
+
+    const events = eventsRes && eventsRes.ok ? await eventsRes.json() : [];
+    const dbClasses = classesRes && classesRes.ok ? await classesRes.json() : [];
+
+    if (Array.isArray(dbClasses) && dbClasses.length > 0) {
+      classesToRender = dbClasses;
+    }
+
+    if (Array.isArray(events) && events.length > 0) {
+      events.forEach(ev => {
+        const startIso = ev.event_date || ev.date || '2026-12-12T19:00:00-08:00';
+        graph.push({
+          '@type': 'DanceEvent',
+          'name': ev.title || 'Samba da Terra Performance',
+          'startDate': startIso,
+          'endDate': ev.end_date || startIso,
+          'eventAttendanceMode': schemaOrg + 'OfflineEventAttendanceMode',
+          'eventStatus': schemaOrg + 'EventScheduled',
+          'isAccessibleForFree': (ev.description || '').toLowerCase().includes('free'),
+          'image': ev.image_url || (baseUrl + 'images/dance1.JPG'),
+          'description': ev.description || 'Live Brazilian dance and percussion performance by Samba da Terra.',
+          'location': {
+            '@type': 'Place',
+            'name': ev.location || 'Sacramento Venue',
+            'address': {
+              '@type': 'PostalAddress',
+              'addressLocality': 'Sacramento',
+              'addressRegion': 'CA',
+              'addressCountry': 'US'
+            }
+          },
+          'organizer': { '@id': orgId },
+          'performer': { '@id': orgId }
+        });
+      });
+    }
+  } catch (err) {
+    console.warn('Schema sync fallback:', err);
+  }
+
+  classesToRender.forEach(cls => {
+    const isFaces = (cls.venue_name || '').toLowerCase().includes('faces');
+    const nextDates = getNextWeekdayDates(
+      cls.day_name || 'Monday',
+      cls.startTime || '19:00:00',
+      cls.endTime || (isFaces ? '20:00:00' : '20:30:00')
+    );
+
+    graph.push({
+      '@type': 'DanceEvent',
+      'name': `Weekly Brazilian Dance Class – ${cls.venue_name || 'Sacramento'}`,
+      'startDate': nextDates.startDate,
+      'endDate': nextDates.endDate,
+      'description': cls.perks || 'All-levels weekly Brazilian samba dance class with Samba da Terra.',
+      'eventAttendanceMode': schemaOrg + 'OfflineEventAttendanceMode',
+      'eventStatus': schemaOrg + 'EventScheduled',
+      'image': baseUrl + 'images/class-flyer.png',
+      'eventSchedule': {
+        '@type': 'Schedule',
+        'byDay': nextDates.schemaDay,
+        'startTime': cls.startTime || '19:00:00',
+        'endTime': cls.endTime || (isFaces ? '20:00:00' : '20:30:00'),
+        'scheduleTimezone': 'America/Los_Angeles'
+      },
+      'location': {
+        '@type': 'Place',
+        'name': cls.venue_name || 'Dance Studio',
+        'address': {
+          '@type': 'PostalAddress',
+          'streetAddress': cls.address || '',
+          'addressLocality': cls.city || 'Sacramento',
+          'addressRegion': 'CA',
+          'addressCountry': 'US'
+        }
+      },
+      'organizer': { '@id': orgId },
+      'performer': { '@id': orgId },
+      'offers': [
+        {
+          '@type': 'Offer',
+          'name': 'Drop-In Class',
+          'price': String(cls.price_main || '15.00').replace(/[^0-9.]/g, '') || '15.00',
+          'priceCurrency': 'USD',
+          'availability': schemaOrg + 'InStock',
+          'url': baseUrl + '#classes'
+        }
+      ]
+    });
+  });
+
+  const script = document.createElement('script');
+  script.type = 'application/ld+json';
+  script.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph });
   document.head.appendChild(script);
 })();
 </script>
