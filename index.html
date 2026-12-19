@@ -2587,7 +2587,192 @@ document.querySelectorAll('a[data-map]').forEach(link => {
   document.head.appendChild(script);
 })();
 </script>
+<script>
+(async function injectDynamicStructuredData() {
+  const baseUrl = 'https://sambadaterrasacramento.com';
+  const schemaOrg = 'https://schema.org';
+  const orgId = baseUrl + '#organization';
 
+  // Converts human-readable text like "Dec 12, 2026 • 7:00 PM" into valid ISO 8601
+  function parseEventTextDateToISO(rawText) {
+    if (!rawText) return null;
+    const cleaned = rawText.replace('•', ' ').replace(/\s+/g, ' ').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(cleaned)) return cleaned;
+
+    const parsed = new Date(cleaned);
+    if (isNaN(parsed.getTime())) return null;
+
+    const yyyy = parsed.getFullYear();
+    const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+    const dd = String(parsed.getDate()).padStart(2, '0');
+    const hh = String(parsed.getHours()).padStart(2, '0');
+    const min = String(parsed.getMinutes()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}T${hh}:${min}:00-08:00`;
+  }
+
+  function getNextWeekdayDates(dayName, startTimeStr = '19:00:00', endTimeStr = '20:30:00') {
+    const daysMap = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
+    const cleanDay = (dayName || '').toLowerCase().trim();
+    const targetDay = Object.keys(daysMap).find(k => cleanDay.includes(k));
+    const targetIndex = targetDay !== undefined ? daysMap[targetDay] : 1;
+
+    const now = new Date();
+    const result = new Date(now);
+    const diff = (targetIndex + 7 - now.getDay()) % 7;
+    result.setDate(now.getDate() + diff);
+
+    const yyyy = result.getFullYear();
+    const mm = String(result.getMonth() + 1).padStart(2, '0');
+    const dd = String(result.getDate()).padStart(2, '0');
+    const datePart = `${yyyy}-${mm}-${dd}`;
+
+    return {
+      startDate: `${datePart}T${startTimeStr}-08:00`,
+      endDate: `${datePart}T${endTimeStr}-08:00`,
+      schemaDay: schemaOrg + (targetDay ? targetDay.charAt(0).toUpperCase() + targetDay.slice(1) : 'Monday')
+    };
+  }
+
+  const graph = [
+    {
+      '@type': ['PerformingGroup', 'NGO', 'DanceGroup'],
+      '@id': orgId,
+      'name': 'Samba da Terra',
+      'alternateName': 'Samba Da Terra Sacramento',
+      'url': baseUrl,
+      'logo': baseUrl + 'images/logo.png',
+      'image': [
+        baseUrl + 'images/logo.png',
+        baseUrl + 'images/dance1.JPG'
+      ],
+      'description': '501(c)(3) nonprofit Sacramento Brazilian Samba Dance & Drum Club offering live Carnaval entertainment, percussion, and weekly dance classes in Sacramento and Davis, CA.',
+      'nonprofitStatus': 'Nonprofit501c3',
+      'genre': ['Brazilian Samba', 'Carnaval Dance', 'Afro-Brazilian Dance', 'Live Percussion', 'Samba', 'Drums'],
+      'areaServed': [
+        { '@type': 'City', 'name': 'Sacramento', 'containedInPlace': { '@type': 'State', 'name': 'California' } },
+        { '@type': 'City', 'name': 'Davis', 'containedInPlace': { '@type': 'State', 'name': 'California' } }
+      ],
+      'sameAs': ['https://instagram.com']
+    }
+  ];
+
+  // Safely check if SB_URL and sbHeaders exist on window/global scope
+  const supabaseUrl = typeof SB_URL !== 'undefined' ? SB_URL : window.SB_URL;
+  const headersObj = typeof sbHeaders === 'function' ? sbHeaders() : (window.sbHeaders ? window.sbHeaders() : null);
+
+  let classesToRender = typeof fallbackClasses !== 'undefined' ? fallbackClasses : [];
+
+  if (supabaseUrl && headersObj) {
+    try {
+      const [eventsRes, classesRes] = await Promise.all([
+        fetch(supabaseUrl + '/rest/v1/events?select=*', { headers: headersObj }).catch(() => null),
+        fetch(supabaseUrl + '/rest/v1/classes?select=*&order=sort_order.asc', { headers: headersObj }).catch(() => null)
+      ]);
+
+      const events = eventsRes && eventsRes.ok ? await eventsRes.json() : [];
+      const dbClasses = classesRes && classesRes.ok ? await classesRes.json() : [];
+
+      if (Array.isArray(dbClasses) && dbClasses.length > 0) {
+        classesToRender = dbClasses;
+      }
+
+      if (Array.isArray(events) && events.length > 0) {
+        events.forEach(ev => {
+          const startIso = parseEventTextDateToISO(ev.event_date) || '2026-12-12T19:00:00-08:00';
+          const locText = (ev.location || 'Sacramento Venue').trim();
+          const locParts = locText.split(',').map(s => s.trim());
+
+          graph.push({
+            '@type': 'DanceEvent',
+            'name': ev.title || 'Samba da Terra Performance',
+            'startDate': startIso,
+            'endDate': startIso,
+            'eventAttendanceMode': schemaOrg + 'OfflineEventAttendanceMode',
+            'eventStatus': schemaOrg + 'EventScheduled',
+            'isAccessibleForFree': (ev.description || '').toLowerCase().includes('free'),
+            'image': baseUrl + 'images/dance1.JPG',
+            'description': ev.description || 'Live Brazilian dance and percussion performance by Samba da Terra.',
+            'location': {
+              '@type': 'Place',
+              'name': locParts[0] || 'Sacramento Venue',
+              'address': {
+                '@type': 'PostalAddress',
+                'streetAddress': locParts.length > 1 ? locParts.slice(1).join(', ') : locText,
+                'addressLocality': 'Sacramento',
+                'addressRegion': 'CA',
+                'addressCountry': 'US'
+              }
+            },
+            'organizer': { '@id': orgId },
+            'performer': { '@id': orgId }
+          });
+        });
+      }
+    } catch (err) {
+      console.warn('Schema sync fallback:', err);
+    }
+  }
+
+  classesToRender.forEach(cls => {
+    const isFaces = (cls.venue_name || '').toLowerCase().includes('faces');
+    const nextDates = getNextWeekdayDates(
+      cls.day_name || 'Monday',
+      cls.startTime || '19:00:00',
+      cls.endTime || (isFaces ? '20:00:00' : '20:30:00')
+    );
+
+    graph.push({
+      '@type': 'DanceEvent',
+      'name': `Weekly Brazilian Dance Class – ${cls.venue_name || 'Sacramento'}`,
+      'startDate': nextDates.startDate,
+      'endDate': nextDates.endDate,
+      'description': cls.perks || 'All-levels weekly Brazilian samba dance class with Samba da Terra.',
+      'eventAttendanceMode': schemaOrg + 'OfflineEventAttendanceMode',
+      'eventStatus': schemaOrg + 'EventScheduled',
+      'image': baseUrl + 'images/class-flyer.png',
+      'eventSchedule': {
+        '@type': 'Schedule',
+        'byDay': nextDates.schemaDay,
+        'startTime': cls.startTime || '19:00:00',
+        'endTime': cls.endTime || (isFaces ? '20:00:00' : '20:30:00'),
+        'scheduleTimezone': 'America/Los_Angeles'
+      },
+      'location': {
+        '@type': 'Place',
+        'name': cls.venue_name || 'Dance Studio',
+        'address': {
+          '@type': 'PostalAddress',
+          'streetAddress': cls.address || '',
+          'addressLocality': cls.city || 'Sacramento',
+          'addressRegion': 'CA',
+          'addressCountry': 'US'
+        }
+      },
+      'organizer': { '@id': orgId },
+      'performer': { '@id': orgId },
+      'offers': [
+        {
+          '@type': 'Offer',
+          'name': 'Drop-In Class',
+          'price': String(cls.price_main || '15.00').replace(/[^0-9.]/g, '') || '15.00',
+          'priceCurrency': 'USD',
+          'availability': schemaOrg + 'InStock',
+          'url': baseUrl + '#classes'
+        }
+      ]
+    });
+  });
+
+  const existing = document.getElementById('samba-dynamic-schema');
+  if (existing) existing.remove();
+
+  const script = document.createElement('script');
+  script.id = 'samba-dynamic-schema';
+  script.type = 'application/ld+json';
+  script.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph });
+  document.head.appendChild(script);
+})();
+</script>
 
 </body>
 </html>
