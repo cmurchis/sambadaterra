@@ -1196,18 +1196,13 @@ document.querySelectorAll('a[data-map]').forEach(link => {
 
 
     const PAYMENT_LINKS = {
-      stripeReceipt: <a href="javascript:void(0)"
-        // ['https://', 'donate.stripe.com', '/your-standard-link'].join(''),
-      stripeAnon: <a href="javascript:void(0)"
-      // ['https://', 'donate.stripe.com', '/your-anonymous-link'].join(''),
+      stripeReceipt: ['https://', 'donate.stripe.com', '/your-standard-link'].join(''),
+      stripeAnon: ['https://', 'donate.stripe.com', '/your-anonymous-link'].join(''),
       venmoHandle: '@SambaDaTerra',
-      venmoUrl: <a href="javascript:void(0)"
-    // ['https://', 'venmo.com', '/u/SambaDaTerra'].join(''),
-      paypalUrl: <a href="javascript:void(0)"
-      // ['https://', 'www.paypal.com', '/donate/?hosted_button_id=YOUR_ID'].join(''),
+      venmoUrl: ['https://', 'venmo.com', '/u/SambaDaTerra'].join(''),
+      paypalUrl: ['https://', 'www.paypal.com', '/donate/?hosted_button_id=YOUR_ID'].join(''),
       cashappTag: '$SambaDaTerra',
-      cashappUrl: <a href="javascript:void(0)"
-    // ['https://', 'cash.app', '/$SambaDaTerra'].join('')
+      cashappUrl: ['https://', 'cash.app', '/$SambaDaTerra'].join('')
     };
     document.getElementById('ig-reel-frame').src = ['https://', 'www.', 'instagram', '.com/reel/', IG_REEL_ID, '/embed/'].join('');
     document.getElementById('link-stripe-receipt').href = PAYMENT_LINKS.stripeReceipt;
@@ -1336,52 +1331,6 @@ document.querySelectorAll('a[data-map]').forEach(link => {
       } catch (err) { console.error(err); }
     }
     loadPublicEvents();
-// add to google search console
-    function injectEventsSchema(events) {
-  const existingScript = document.getElementById('dynamic-events-schema');
-  if (existingScript) existingScript.remove();
-
-  const schemaData = events.map(event => {
-    // Splits "Venue Name, 123 Main St, Sacramento, CA" if commas are used,
-    // otherwise uses the full string as both name and streetAddress
-    const locText = (event.location || '').trim();
-    const parts = locText.split(',').map(p => p.trim());
-    const venueName = parts[0] || locText;
-    const streetAddress = parts.length > 1 ? parts.slice(1).join(', ') : locText;
-
-    return {
-      "@context": "https://schema.org",
-      "@type": "DanceEvent",
-      "name": event.title,
-      "startDate": event.event_date,
-      "endDate": event.event_date,
-      "eventStatus": "https://schema.org",
-      "eventAttendanceMode": "https://schema.org",
-      "location": {
-        "@type": "Place",
-        "name": venueName,
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": streetAddress,
-          "addressCountry": "US"
-        }
-      },
-      "description": event.description || "",
-      "organizer": {
-        "@type": "Organization",
-        "name": "Your 501(c)(3) Nonprofit Name",
-        "url": window.location.origin
-      }
-    };
-  });
-
-  const script = document.createElement('script');
-  script.id = 'dynamic-events-schema';
-  script.type = 'application/ld+json';
-  script.textContent = JSON.stringify(schemaData);
-  document.head.appendChild(script);
-}
-
     // 5. Delete Event Function
     async function deleteEvent(eventId) {
       if (!confirm('Remove this event from the public website?')) return;
@@ -2642,4 +2591,3 @@ document.querySelectorAll('a[data-map]').forEach(link => {
 
 </body>
 </html>
-
